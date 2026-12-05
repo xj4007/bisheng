@@ -222,9 +222,9 @@ def _pointer_block(skills_root: Path, packs: list[str]) -> str:
     root = _display_root(skills_root)
     lines = [
         POINTER_MARKER,
-        "## BiSheng 应用平台",
+        "## 三云Buddy 应用平台",
         "",
-        "本项目通过 `bisheng deploy` 部署到 BiSheng 应用平台。托管契约（应用必须遵守的约定）、",
+        "本项目通过 `bisheng deploy` 部署到三云Buddy 应用平台。托管契约（应用必须遵守的约定）、",
         "`bisheng-app.yaml` 的写法和部署排障都在技能包里，改动本项目前请先读：",
         "",
     ]

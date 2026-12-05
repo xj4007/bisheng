@@ -8975,7 +8975,7 @@
                   "name": "collection_name",
                   "show": true,
                   "type": "str",
-                  "value": "毕昇产品文档20240421",
+                  "value": "三云Buddy产品文档20240421",
                   "l2_name": "选择知识库",
                   "advanced": false,
                   "password": false,
@@ -12060,7 +12060,7 @@
                   "name": "collection_name",
                   "show": true,
                   "type": "str",
-                  "value": "毕昇产品文档20240421",
+                  "value": "三云Buddy产品文档20240421",
                   "l2_name": "collection_name",
                   "advanced": false,
                   "password": false,
@@ -13154,7 +13154,7 @@
                   "name": "index_name",
                   "show": true,
                   "type": "knowledge_one",
-                  "value": "毕昇产品文档20240421",
+                  "value": "三云Buddy产品文档20240421",
                   "dynamic": false,
                   "advanced": false,
                   "password": false,
@@ -16801,7 +16801,7 @@
                   "name": "index_name",
                   "show": true,
                   "type": "knowledge_one",
-                  "value": "毕昇产品文档20240421",
+                  "value": "三云Buddy产品文档20240421",
                   "dynamic": false,
                   "advanced": false,
                   "password": false,
@@ -24035,7 +24035,7 @@
                   "name": "collection_name",
                   "show": true,
                   "type": "str",
-                  "value": "BISHENG产品文档20240529版本",
+                  "value": "三云Buddy产品文档20240529版本",
                   "advanced": false,
                   "password": false,
                   "required": false,
@@ -24212,7 +24212,7 @@
                   "name": "collection_name",
                   "show": true,
                   "type": "str",
-                  "value": "毕昇 QA 知识库",
+                  "value": "三云Buddy QA 知识库",
                   "advanced": false,
                   "password": false,
                   "required": false,
@@ -27854,7 +27854,7 @@
                       "value": [
                         {
                           "key": 1283,
-                          "label": "毕昇文档知识库"
+                          "label": "三云Buddy文档知识库"
                         }
                       ]
                     },
@@ -28457,7 +28457,7 @@
                       "value": [
                         {
                           "key": 1301,
-                          "label": "毕昇产品文档"
+                          "label": "三云Buddy产品文档"
                         }
                       ]
                     },
@@ -30353,7 +30353,7 @@
                       "value": [
                         {
                           "key": 1283,
-                          "label": "毕昇文档知识库"
+                          "label": "三云Buddy文档知识库"
                         }
                       ]
                     },
@@ -30512,7 +30512,7 @@
                       "value": [
                         {
                           "key": 1301,
-                          "label": "毕昇产品文档"
+                          "label": "三云Buddy产品文档"
                         }
                       ]
                     },
@@ -36141,7 +36141,7 @@
                     "type": "input_list",
                     "label": "引导问题",
                     "value": [
-                      "毕昇是什么？",
+                      "三云Buddy是什么？",
                       "大模型应用开发平台有哪些？",
                       ""
                     ],
@@ -36504,7 +36504,7 @@
                     "value": [
                       {
                         "key": 1175,
-                        "label": "毕昇 QA 知识库"
+                        "label": "三云Buddy QA 知识库"
                       }
                     ],
                     "required": true,

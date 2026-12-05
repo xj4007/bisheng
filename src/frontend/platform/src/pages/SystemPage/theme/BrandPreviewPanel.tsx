@@ -2,6 +2,7 @@
 import DefaultLoadingIcon from "@/components/bs-icons/loading/Loading.svg?react";
 import type { BrandAsset, BrandConfig } from "@/controllers/API";
 import { withBrandBaseUrl } from "@/utils/brand";
+import { DEFAULT_BRAND_NAME } from "@/locales/brandDefaults";
 import { Monitor } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -107,7 +108,7 @@ function LoginPreview({
     const heroKey: BrandAssetKey = isDarkHero ? "loginHeroDark" : "loginHeroLight";
     const logoKey: BrandAssetKey = target === "headerLogoDark" ? "headerLogoDark" : "headerLogoLight";
     const faviconUrl = getImageUrl(config.assets.favicon, DEFAULT_BRAND_CONFIG.assets.favicon.url);
-    const title = getLocalizedText(config.brandName) || "BISHENG";
+    const title = getLocalizedText(config.brandName) || DEFAULT_BRAND_NAME.zh;
 
     return (
         <MockBrowserFrame title={title} faviconUrl={faviconUrl} target={target}>
@@ -150,7 +151,7 @@ function AdminPreview({
 }) {
     const logoKey: BrandAssetKey = target === "headerLogoDark" ? "headerLogoDark" : "headerLogoLight";
     const faviconUrl = getImageUrl(config.assets.favicon, DEFAULT_BRAND_CONFIG.assets.favicon.url);
-    const title = getLocalizedText(config.brandName) || "BISHENG";
+    const title = getLocalizedText(config.brandName) || DEFAULT_BRAND_NAME.zh;
 
     return (
         <MockBrowserFrame title={title} faviconUrl={faviconUrl} target={target}>
@@ -201,7 +202,7 @@ function LoadingPreview({
     target: BrandPreviewTarget;
 }) {
     const faviconUrl = getImageUrl(config.assets.favicon, DEFAULT_BRAND_CONFIG.assets.favicon.url);
-    const title = getLocalizedText(config.brandName) || "BISHENG";
+    const title = getLocalizedText(config.brandName) || DEFAULT_BRAND_NAME.zh;
     const loadingIconUrl = withBrandBaseUrl(config.URLLoadingIcon || config.loading?.icon?.url || "");
 
     return (

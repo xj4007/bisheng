@@ -5,6 +5,8 @@ import {
 } from "react-i18next";
 import json from "../package.json";
 
+import brandDefaults from "./locales/brandDefaults.json";
+
 // Honor APP_CONFIG.disableJa (config.js): hide ja from auto-detection and
 // strip any stale ja value out of localStorage so other paths don't re-apply.
 export const JA_DISABLED = !!(window.APP_CONFIG && window.APP_CONFIG.disableJa);
@@ -71,8 +73,8 @@ i18n.use(Backend)
         interpolation: {
             escapeValue: false, // react already safes from xss
             defaultVariables: {
-                bisheng: config.brandName?.en || 'BISHENG',
-                bishengZh: config.brandName?.zh || 'BISHENG',
+                bisheng: config.brandName?.en || brandDefaults.brandName.en,
+                bishengZh: config.brandName?.zh || brandDefaults.brandName.zh,
                 linsight: config.linsightAgentName?.en || 'Linsight',
                 linsightZh: config.linsightAgentName?.zh || '灵思',
                 linsightFull: 'Linsight',

@@ -99,7 +99,7 @@ class CapabilityCatalogService:
                     "kind": "skill",
                     "name": skill["title"],
                     "description": skill["description"],
-                    "provider": "BISHENG",
+                    "provider": "三云Buddy",
                     "ready": ready,
                     "demo": "demo-order-review" in skill["name"],
                     "trial": None,

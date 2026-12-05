@@ -37,7 +37,7 @@
 
   ```markdown
   <!-- bisheng-skills -->
-  ## BiSheng 应用平台
+  ## 三云Buddy 应用平台
   改动本项目前请先读:
   - `~/.bisheng/skills/<平台地址>.<哈希>/deploy-hosting/SKILL.md`
   - `~/.bisheng/skills/<平台地址>.<哈希>/platform-wiring/SKILL.md`

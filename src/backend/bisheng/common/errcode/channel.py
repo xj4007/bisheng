@@ -3,12 +3,12 @@ from .base import BaseErrorCode
 
 class BishengInformationUnAuthorizedError(BaseErrorCode):
     Code: int = 19001
-    Msg: str = "Unauthorized access to Bisheng Information Service"
+    Msg: str = "Unauthorized access to 三云Buddy Information Service"
 
 
 class BishengInformationServiceError(BaseErrorCode):
     Code: int = 19002
-    Msg: str = "Error occurred while accessing Bisheng Information Service"
+    Msg: str = "Error occurred while accessing 三云Buddy Information Service"
 
 
 # Parsing failed, please try again or submit a manual request

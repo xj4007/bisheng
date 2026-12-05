@@ -155,7 +155,7 @@ async def test_yaml_fallback_branch_gets_rules_once_and_cur_date_substituted(mon
     system_text, human_text = _split(await _drive_render(monkeypatch, space_conf, prompt_loader))
 
     # The real yaml was rendered: its role header and the substituted date are there.
-    assert "BISHENG 智能问答助手" in system_text
+    assert "三云Buddy智能问答助手" in system_text
     assert f"当前时间：{_FROZEN_DATE}" in system_text
     assert "{cur_date}" not in system_text
     assert "${cur_date}" not in system_text

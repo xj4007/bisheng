@@ -24,8 +24,8 @@ def test_new_builtin_desktop_registration_uses_product_name(request):
     with runtime.auth._session_factory() as db:
         builtin = OAuth2ClientRepository(db).ensure_builtin_dsh_client()
         assert builtin.client_id == "dsh-desktop"
-        assert builtin.client_name == "BiSheng Desktop"
-        assert builtin.description == "Built-in public PKCE client for BiSheng Desktop native login."
+        assert builtin.client_name == "三云Buddy Desktop"
+        assert builtin.description == "Built-in public PKCE client for 三云Buddy Desktop native login."
 
 
 async def test_existing_desktop_registration_and_refresh_survive_builtin_ensure(request):

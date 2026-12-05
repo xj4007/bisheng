@@ -1,4 +1,4 @@
-"""BiSheng developer CLI.
+"""三云Buddy developer CLI.
 
 Single source of truth for the version: `--version`, the compatibility probe in
 `http.py` and the `manifest.json` written by `scripts/pack_cli_wheel.sh` all read

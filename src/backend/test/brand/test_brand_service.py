@@ -16,7 +16,7 @@ async def test_runtime_config_returns_builtin_brand_when_not_configured() -> Non
 
     config = await service.get_runtime_config()
 
-    assert config["brandName"] == {"zh": "BISHENG", "en": "BISHENG"}
+    assert config["brandName"] == {"zh": "三云Buddy", "en": "三云Buddy"}
     assert config["assets"]["favicon"]["url"] == "/assets/bisheng/favicon.ico"
     assert "linsightAgentName" not in config
     get_value.assert_awaited_once_with(BRAND_CONFIG_KEY)
@@ -27,7 +27,7 @@ async def test_runtime_config_falls_back_to_builtin_brand_for_invalid_saved_conf
 
     config = await service.get_runtime_config()
 
-    assert config["brandName"] == {"zh": "BISHENG", "en": "BISHENG"}
+    assert config["brandName"] == {"zh": "三云Buddy", "en": "三云Buddy"}
     assert config["assets"]["headerLogoLight"]["url"] == "/assets/bisheng/login-logo-small.png"
 
 

@@ -1,4 +1,5 @@
 import { TranslationKeys, useLocalize } from '~/hooks';
+import { DEFAULT_BRAND_NAME } from '~/locales/defaultBrand';
 import { BlinkAnimation } from './BlinkAnimation';
 import { TStartupConfig } from '~/types/chat';
 import SocialLoginRender from './SocialLoginRender';
@@ -65,7 +66,7 @@ function AuthLayout({
           <img
             src="/assets/sg-logo.png"
             className="h-full w-full object-contain"
-            alt={localize('com_ui_logo', { 0: startupConfig?.appTitle ?? 'BISHENG' })}
+            alt={localize('com_ui_logo', { 0: startupConfig?.appTitle ?? DEFAULT_BRAND_NAME })}
           />
         </div>
       </BlinkAnimation>

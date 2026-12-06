@@ -2,6 +2,42 @@
 
 ---
 
+## 0. 分支模型与二开改动记录（强制）
+
+本仓库是 BISHENG 的二开。**`main` 只用于同步上游，不承载任何二开提交。**
+
+| 分支 | 用途 | 规则 |
+|---|---|---|
+| `main` | 上游镜像 | 只允许合并 `upstream/main`；禁止直接提交二开代码，禁止合并二开分支 |
+| `sanyun-main` | 二开集成分支 | 所有二开改动先合入这里；对外构建/交付以此分支为准 |
+| `feat/<name>`、`fix/<name>` | 功能分支 | 从最新的 `sanyun-main` 拉出，完成后以 PR 合回 `sanyun-main` |
+
+### 上游更新（维护者）
+
+```bash
+# 首次需配置上游：git remote add upstream https://github.com/dataelement/bisheng.git
+git fetch upstream
+git switch main
+git merge upstream/main        # main 保持纯上游；冲突只保留上游语义
+git push origin main
+git switch sanyun-main
+git merge main                 # 把上游带进集成分支，按 docs/mychange 手册解二开冲突
+git push origin sanyun-main
+```
+
+### 新功能
+
+1. 从最新的 `sanyun-main` 拉分支：`git switch -c feat/<name> origin/sanyun-main`
+2. 开发、验证
+3. PR 目标分支必须是 `sanyun-main`，**不要**向 `main` 提 PR
+4. 合并后删除功能分支
+
+### 二开改动记录（强制）
+
+每次二开（新功能、改造、修复上游没有的问题）必须在 `docs/mychange/` 新建 `NN-<slug>.md`，两位序号递增（如 `01-brand-rebrand.md`、`02-xxx.md`），与代码在**同一个 PR** 提交。每份至少写：改了什么（按层列文件）/ 为什么 / 与上游的耦合点及冲突处理 / 合并后的验证命令 / 已知限制。规范见 [`docs/mychange/README.md`](docs/mychange/README.md)。
+
+---
+
 ## 1. Project Identity
 
 **BiSheng (毕昇)** — Enterprise LLM application DevOps platform. Monorepo, three sub-projects:

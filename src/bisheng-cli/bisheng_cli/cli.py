@@ -83,7 +83,7 @@ def _add_global_flags(parser: argparse.ArgumentParser, *, mirror: bool) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bisheng",
-        description="BiSheng 开发者 CLI：登录平台、本地运行、发布托管应用、查看运行日志。",
+        description="三云Buddy 开发者 CLI：登录平台、本地运行、发布托管应用、查看运行日志。",
         epilog=_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

@@ -264,8 +264,8 @@
 <header class="topbar">
   <div class="topbar-in">
     <div class="brand">
-      <img class="brand-logo js-brand-logo" src="/assets/bisheng/login-logo-small.png" alt="BISHENG" height="24" />
-      <span class="brand-name js-brand-name" hidden>BISHENG</span>
+      <img class="brand-logo js-brand-logo" src="/assets/bisheng/login-logo-small.png" alt="三云Buddy" height="24" />
+      <span class="brand-name js-brand-name" hidden>三云Buddy</span>
       <span class="brand-sep" aria-hidden="true"></span>
       <span data-i18n="product">应用工场</span>
     </div>
@@ -374,7 +374,7 @@
 <span class="p">$ </span>bisheng login <span class="js-platform-addr">http://你的平台地址</span> <span class="k">--api-key bs-sak-…</span></pre>
             </div>
             <p class="aside left" data-i18n="manual.windows">以上是 macOS 和 Linux 的命令。Windows 用户在 PowerShell 里执行，把 <code>curl</code> 换成 <code>curl.exe</code>，把 <code>python3</code> 换成 <code>py</code>。</p>
-            <p class="aside left" data-i18n="manual.offline">安装包从你们的<span class="js-brand"> BISHENG </span>平台下载，不需要访问公网。安装后新开一个终端，运行 <code>bisheng --help</code>。能看到 login 和 deploy 两个命令，就说明安装成功。</p>
+            <p class="aside left" data-i18n="manual.offline">安装包从你们的<span class="js-brand"> 三云Buddy </span>平台下载，不需要访问公网。安装后新开一个终端，运行 <code>bisheng --help</code>。能看到 login 和 deploy 两个命令，就说明安装成功。</p>
           </details>
         </article>
 
@@ -405,7 +405,7 @@
           <div class="turn-h"><span class="num">3</span><h3 data-i18n="step.s3">部署</h3></div>
           <div class="msg you">
             <div class="msg-who" data-i18n="who.you">你发给 AI</div>
-<pre class="msg-body" id="say-3" data-i18n="say3.body">帮我把这个应用部署到<span class="js-brand"> BISHENG </span>平台。</pre>
+<pre class="msg-body" id="say-3" data-i18n="say3.body">帮我把这个应用部署到<span class="js-brand"> 三云Buddy </span>平台。</pre>
             <div class="msg-foot"><button class="copy" type="button" data-copy="say-3"><svg aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="copy">复制</span></button></div>
           </div>
           <div class="msg reply">
@@ -515,7 +515,7 @@
   </main>
 </div>
 
-<footer class="foot"><div class="foot-in" data-i18n="footer"><span class="js-brand">BISHENG </span>应用工场：托管应用部署教程</div></footer>
+<footer class="foot"><div class="foot-in" data-i18n="footer"><span class="js-brand">三云Buddy </span>应用工场：托管应用部署教程</div></footer>
 
 <script>
   // ---------- i18n ----------
@@ -617,13 +617,13 @@
       'manual.copy': 'Copy commands',
       'manual.cmds': '<span class="c"># Download the package. -OJ makes curl keep the file name the platform returns; pip accepts only that name</span>\n<span class="p">$ </span>curl -OJ <span class="js-platform-addr">http://your-platform-address</span>/api/v1/dev-toolkit/cli/download\n<span class="c"># Install with pipx into your user folder, so new terminals can also run bisheng</span>\n<span class="p">$ </span>python3 -m pip install --user pipx\n<span class="p">$ </span>python3 -m pipx ensurepath\n<span class="p">$ </span>python3 -m pipx install ./bisheng_cli-*.whl --force\n<span class="c"># Log in with the key from your admin. The credential is saved on this computer, so you enter it only once</span>\n<span class="p">$ </span>bisheng login <span class="js-platform-addr">http://your-platform-address</span> <span class="k">--api-key bs-sak-…</span>',
       'manual.windows': 'These commands are for macOS and Linux. On Windows, run them in PowerShell, replace <code>curl</code> with <code>curl.exe</code>, and replace <code>python3</code> with <code>py</code>.',
-      'manual.offline': 'The package downloads from your own <span class="js-brand">BISHENG</span> platform, so you do not need internet access. After installation, open a new terminal and run <code>bisheng --help</code>. If you see the login and deploy commands, the installation succeeded.',
+      'manual.offline': 'The package downloads from your own <span class="js-brand">三云Buddy</span> platform, so you do not need internet access. After installation, open a new terminal and run <code>bisheng --help</code>. If you see the login and deploy commands, the installation succeeded.',
       'say2.examplesAria': 'Choose an example',
       'say2.example0Label': 'Expense tool',
       'say2.example1Label': 'Satisfaction survey',
       'say2.reply': 'The AI follows the rules in the skill bundle to write the app code and the config file <code>bisheng-app.yaml</code>. Then the AI runs the app on your computer, so you can check it locally first.',
       'say2.tip': '<b>To change something, keep telling the AI,</b> for example "make the button blue" or "add a notes column". Changes on your computer do not use platform resources.',
-      'say3.body': 'Deploy this app to the <span class="js-brand">BISHENG</span> platform.',
+      'say3.body': 'Deploy this app to the <span class="js-brand">三云Buddy</span> platform.',
       'say3.pipelineAria': 'Deployment steps',
       'say3.pipe1': 'Package and upload',
       'say3.pipe2': 'Scan for secrets',
@@ -676,7 +676,7 @@
       'help.a3p2': 'If you use one of these two tools, ask the AI to run <code>bisheng skills sync</code> once. If you use another tool such as Cursor or Trae, you can ignore this warning. On your first deployment, the CLI writes an <code>AGENTS.md</code> file into the project, and the AI reads it to find the skill bundle.',
       'help.q4': 'Update the skill bundle after a platform upgrade',
       'help.a4': 'Ask the AI to run <code>bisheng skills sync</code> once. This command downloads the new skill bundle. The last line of its output lists the connected AI coding tools.',
-      'footer': '<span class="js-brand">BISHENG</span> App factory: hosted app deployment tutorial'
+      'footer': '<span class="js-brand">三云Buddy</span> App factory: hosted app deployment tutorial'
     },
     'ja': {
       'title': 'ホスティングアプリのデプロイ手順',
@@ -719,13 +719,13 @@
       'manual.copy': 'コマンドをコピー',
       'manual.cmds': '<span class="c"># パッケージをダウンロードします。-OJ で curl はプラットフォームが返すファイル名を使います。pip はこのファイル名しか受け付けません</span>\n<span class="p">$ </span>curl -OJ <span class="js-platform-addr">http://プラットフォームのアドレス</span>/api/v1/dev-toolkit/cli/download\n<span class="c"># pipx でユーザーフォルダーにインストールします。新しく開いたターミナルでも bisheng を実行できます</span>\n<span class="p">$ </span>python3 -m pip install --user pipx\n<span class="p">$ </span>python3 -m pipx ensurepath\n<span class="p">$ </span>python3 -m pipx install ./bisheng_cli-*.whl --force\n<span class="c"># 管理者から受け取ったキーでログインします。認証情報はこのパソコンに保存されるため、次回から入力は不要です</span>\n<span class="p">$ </span>bisheng login <span class="js-platform-addr">http://プラットフォームのアドレス</span> <span class="k">--api-key bs-sak-…</span>',
       'manual.windows': '上記は macOS と Linux のコマンドです。Windows では PowerShell で実行し、<code>curl</code> を <code>curl.exe</code> に、<code>python3</code> を <code>py</code> に置き換えてください。',
-      'manual.offline': 'パッケージは自社の<span class="js-brand"> BISHENG </span>プラットフォームからダウンロードするため、インターネット接続は不要です。インストール後、新しいターミナルで <code>bisheng --help</code> を実行します。login と deploy の 2 つのコマンドが表示されれば、インストールは成功です。',
+      'manual.offline': 'パッケージは自社の<span class="js-brand"> 三云Buddy </span>プラットフォームからダウンロードするため、インターネット接続は不要です。インストール後、新しいターミナルで <code>bisheng --help</code> を実行します。login と deploy の 2 つのコマンドが表示されれば、インストールは成功です。',
       'say2.examplesAria': '例を選ぶ',
       'say2.example0Label': '経費精算ツール',
       'say2.example1Label': '満足度アンケート',
       'say2.reply': 'AI はスキルバンドルのルールに従って、アプリのコードと設定ファイル <code>bisheng-app.yaml</code> を書きます。その後、AI があなたのパソコンでアプリを実行するので、まずローカルで動作を確認できます。',
       'say2.tip': '<b>修正したいときは、そのまま AI に伝えてください。</b>たとえば「ボタンを青にして」「備考の列を追加して」などです。ローカルでの修正はプラットフォームのリソースを使いません。',
-      'say3.body': 'このアプリを<span class="js-brand"> BISHENG </span>プラットフォームにデプロイしてください。',
+      'say3.body': 'このアプリを<span class="js-brand"> 三云Buddy </span>プラットフォームにデプロイしてください。',
       'say3.pipelineAria': 'デプロイの流れ',
       'say3.pipe1': 'パッケージ化してアップロード',
       'say3.pipe2': '機密情報のスキャン',
@@ -778,7 +778,7 @@
       'help.a3p2': 'この 2 つのツールのどちらかを使っている場合は、AI に <code>bisheng skills sync</code> を 1 回実行させてください。Cursor や Trae などほかのツールを使っている場合は、この警告を無視して構いません。初回のデプロイで、コマンドラインがプロジェクトに <code>AGENTS.md</code> を書き込みます。AI はこのファイルを読んでスキルバンドルを見つけます。',
       'help.q4': 'プラットフォームのアップグレード後にスキルバンドルを更新する',
       'help.a4': 'AI に <code>bisheng skills sync</code> を 1 回実行させてください。このコマンドが新しいスキルバンドルをダウンロードします。出力の最後の行に、接続された AI コーディングツールが表示されます。',
-      'footer': '<span class="js-brand">BISHENG </span>アプリ工場：ホスティングアプリのデプロイ手順'
+      'footer': '<span class="js-brand">三云Buddy </span>アプリ工場：ホスティングアプリのデプロイ手順'
     }
   };
 

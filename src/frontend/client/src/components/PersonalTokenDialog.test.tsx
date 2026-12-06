@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DEFAULT_BRAND_NAME } from '~/locales/defaultBrand';
 import { createInstance } from "i18next";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import {
@@ -60,7 +61,7 @@ beforeAll(async () => {
   await mockI18n.init({
     lng: "en", fallbackLng: "en",
     // Mirror the app's brand interpolation so $t(bisheng) resolves in copy.
-    interpolation: { escapeValue: false, defaultVariables: { bisheng: "BISHENG", bishengZh: "BISHENG" } },
+    interpolation: { escapeValue: false, defaultVariables: { bisheng: DEFAULT_BRAND_NAME, bishengZh: DEFAULT_BRAND_NAME } },
     resources: { en: { translation: en }, "zh-Hans": { translation: zh }, ja: { translation: ja } },
   });
 });

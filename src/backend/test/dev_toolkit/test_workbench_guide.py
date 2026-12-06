@@ -8,7 +8,7 @@ from bisheng.dev_toolkit.domain.services import artifact_service
 @pytest.mark.parametrize(
     "path,heading",
     [
-        ("/api/v1/dev-toolkit/workbench-guide.md", "毕昇云端工作台协议"),
+        ("/api/v1/dev-toolkit/workbench-guide.md", "三云Buddy 云端工作台协议"),
         ("/api/v1/dev-toolkit/workbench-guide-en.md", "Requirements before implementation"),
     ],
 )

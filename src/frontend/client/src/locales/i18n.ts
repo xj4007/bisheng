@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import { DEFAULT_BRAND_NAME } from './defaultBrand';
 import { isNativeDesktop, readDesktopLocale, rememberDesktopLocale } from './desktopLocale';
 
 // Import your JSON translations
@@ -68,8 +69,8 @@ i18n
     interpolation: {
       escapeValue: false,
       defaultVariables: {
-        bisheng: config.brandName?.en || 'BISHENG',
-        bishengZh: config.brandName?.zh || 'BISHENG',
+        bisheng: config.brandName?.en || DEFAULT_BRAND_NAME,
+        bishengZh: config.brandName?.zh || DEFAULT_BRAND_NAME,
         linsight: config.linsightAgentName?.en || 'Linsight',
         linsightZh: config.linsightAgentName?.zh || '灵思',
         linsightFull: 'Linsight',

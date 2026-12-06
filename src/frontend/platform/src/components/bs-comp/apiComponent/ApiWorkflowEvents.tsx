@@ -7,10 +7,11 @@ import { useTranslation } from 'react-i18next';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { JsonItem } from './ApiAccess';
+import { DEFAULT_BRAND_NAME } from '@/locales/brandDefaults';
 
 export function ApiWorkflowEvents() {
     const { t } = useTranslation()
-    const brand = t('bisheng') === 'BISHENG' ? '' : t('bisheng')
+    const brand = t('bisheng') === DEFAULT_BRAND_NAME.en ? '' : t('bisheng')
 
     return (
     <Card className="mb-8">

@@ -1,4 +1,5 @@
 {
+  "defaultBrandName": "三云Buddy",
   "knowledge": {
     "excelPreview": {
       "filePathEmpty": "文件路径为空",
@@ -286,7 +287,7 @@
     "failed": "云端工作台加载失败，请重试或联系管理员确认服务端已支持此功能。",
     "open": "打开工作台",
     "empty": "暂无可用的云端工作台",
-    "emptyDescription": "在毕昇桌面端点击「制作我的工作台」，或联系应用负责人授权",
+    "emptyDescription": "在三云Buddy桌面端点击「制作我的工作台」，或联系应用负责人授权",
     "more": "加载更多",
     "guide": "在线开发规范"
   }

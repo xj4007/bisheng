@@ -1,6 +1,6 @@
-# BiSheng cloud workbench protocol for Agents
+# 三云Buddy cloud workbench protocol for Agents
 
-Use the signed-in BiSheng Desktop identity and configured enterprise deployment. Never ask for a publishing key or create a long-lived service credential.
+Use the signed-in 三云Buddy Desktop identity and configured enterprise deployment. Never ask for a publishing key or create a long-lived service credential.
 
 ## Requirements before implementation
 

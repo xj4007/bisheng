@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { DEFAULT_BRAND_NAME } from '~/locales/defaultBrand';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -108,7 +109,7 @@ it('binds real counts, category filtering, merged sorting and navigation callbac
   fireEvent.click(screen.getByRole('button', { name: 'com_knowledge.create_knowledge_space' }));
   expect(screen.queryByRole('button', { name: 'com_knowledge.home_next.square' })).not.toBeInTheDocument();
   expect(callbacks.onCreateSpace).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText('BISHENG team')).not.toBeInTheDocument();
+  expect(screen.queryByText(`${DEFAULT_BRAND_NAME} team`)).not.toBeInTheDocument();
 });
 
 it('exposes a real detail link with independent controls and the current list tab', () => {

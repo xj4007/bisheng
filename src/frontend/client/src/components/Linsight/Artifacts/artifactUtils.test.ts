@@ -1,4 +1,5 @@
 import request from '~/api/request';
+import { DEFAULT_BRAND_NAME } from '~/locales/defaultBrand';
 import { type ChatCitation, resolveCitationDetails } from '~/api/chatApi';
 import { stripCitationHandles } from '~/components/Chat/Messages/Content/citationUtils';
 import {
@@ -333,7 +334,7 @@ describe('applyHtmlViewerTabIdentity', () => {
     beforeEach(() => {
         (global as any).__APP_ENV__ = { ...origEnv, BASE_URL: '/workspace' };
         document.head.innerHTML = '';
-        document.title = 'BISHENG';
+        document.title = DEFAULT_BRAND_NAME;
         delete (window as any).BRAND_CONFIG;
     });
 
@@ -386,7 +387,7 @@ describe('applyHtmlViewerTabIdentity', () => {
     it('leaves the brand title in place when the report has no <title>', () => {
         applyHtmlViewerTabIdentity('<html><body><p>no head title</p></body></html>');
 
-        expect(document.title).toBe('BISHENG');
+        expect(document.title).toBe(DEFAULT_BRAND_NAME);
     });
 });
 

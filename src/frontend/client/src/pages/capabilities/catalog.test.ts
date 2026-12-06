@@ -1,9 +1,10 @@
 import { createInstance } from 'i18next';
+import { DEFAULT_BRAND_NAME } from '~/locales/defaultBrand';
 import { resources } from '~/locales/i18n';
 import { capabilityCounts, filterCapabilities, localizeCapability } from './catalog';
 import type { Capability } from '~/api/capabilities';
 const item = (id: string, kind: Capability['kind'], ready: boolean, name: string): Capability => ({
-  id, resource_id: 1, kind, ready, name, description: 'Enterprise capability', provider: 'BISHENG', demo: false,
+  id, resource_id: 1, kind, ready, name, description: 'Enterprise capability', provider: DEFAULT_BRAND_NAME, demo: false,
   trial: null, invocation_name: `runtime-${id}`,
 });
 const items = [item('1', 'skill', true, 'Order review'), item('2', 'api', true, 'Order query'), item('3', 'mcp', false, 'Inventory')];

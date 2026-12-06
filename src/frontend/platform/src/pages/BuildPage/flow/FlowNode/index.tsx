@@ -1,6 +1,7 @@
 // @ts-strict-ignore
 import { Alert, toast } from '@bisheng/ui';
 import { LoadingIcon } from '@/components/bs-icons/loading';
+import { DEFAULT_BRAND_NAME } from '@/locales/brandDefaults';
 import { Card,CardContent } from '@/components/bs-ui/card';
 
 import { cname } from '@/components/bs-ui/utils';
@@ -254,7 +255,7 @@ function CustomNode({ data: node, selected, isConnectable }: { data: WorkflowNod
                 {/* top */}
                 <RunLog node={node}>
                     <div className='bisheng-node-top flex items-center'>
-                        {t('bisheng', { ns: 'bs' }) === 'BISHENG' && <LoadingIcon className='size-5 text-[#B3BBCD]' />}
+                        {t('bisheng', { ns: 'bs' }) === DEFAULT_BRAND_NAME.en && <LoadingIcon className='size-5 text-[#B3BBCD]' />}
                         <span className='node-face text-sm text-[#B3BBCD]'>{t('bisheng', { ns: 'bs' })}</span>
                     </div>
                 </RunLog>

@@ -1,4 +1,5 @@
 import type { BrandAssetOption, BrandConfig } from "@/controllers/API";
+import { DEFAULT_BRAND_NAME } from "@/locales/brandDefaults";
 
 export const BRAND_ASSET_ACCEPT = ".ico,.png,.jpg,.jpeg,.svg,.gif,.webp";
 
@@ -7,7 +8,7 @@ export type BrandTextKey = "brandName";
 export type BrandPreviewTarget = BrandTextKey | BrandAssetKey | "loadingIcon" | "loadingAnimation";
 
 export const DEFAULT_BRAND_CONFIG: BrandConfig = {
-    brandName: { zh: "BISHENG", en: "BISHENG" },
+    brandName: { zh: DEFAULT_BRAND_NAME.zh, en: DEFAULT_BRAND_NAME.en },
     linsightAgentName: { zh: "灵思", en: "Linsight" },
     assets: {
         favicon: {

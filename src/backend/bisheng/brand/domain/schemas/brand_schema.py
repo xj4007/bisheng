@@ -51,7 +51,7 @@ class BrandLoading(BaseModel):
 
 
 class BrandConfig(BaseModel):
-    brandName: BrandText = Field(default_factory=lambda: BrandText(zh="BISHENG", en="BISHENG"))
+    brandName: BrandText = Field(default_factory=lambda: BrandText(zh="三云Buddy", en="三云Buddy"))
     linsightAgentName: BrandText = Field(default_factory=lambda: BrandText(zh="灵思", en="Linsight"))
     assets: BrandAssets = Field(default_factory=BrandAssets)
     loading: BrandLoading = Field(default_factory=BrandLoading)
@@ -63,7 +63,7 @@ class BrandConfig(BaseModel):
 
 
 class BrandConfigUpdate(BaseModel):
-    brandName: BrandText = Field(default_factory=lambda: BrandText(zh="BISHENG", en="BISHENG"))
+    brandName: BrandText = Field(default_factory=lambda: BrandText(zh="三云Buddy", en="三云Buddy"))
     assets: BrandAssets = Field(default_factory=BrandAssets)
     loading: BrandLoading = Field(default_factory=BrandLoading)
     URLLoadingIcon: str = ""

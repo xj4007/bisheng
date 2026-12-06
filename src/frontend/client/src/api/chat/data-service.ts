@@ -5,6 +5,7 @@ import type { AxiosResponse } from 'axios';
 import * as endpoints from './api-endpoints';
 import * as config from '~/types/chat/config';
 import request, { platformAuth } from '~/api/request';
+import { DEFAULT_BRAND_NAME } from '~/locales/defaultBrand';
 import { getPlatformAdminPanelUrl } from '~/utils/platformAdminUrl';
 import { canOpenPlatformAdminPanel, canOpenWorkbench } from '~/utils/platformAccess';
 import * as r from '~/types/chat/roles';
@@ -267,7 +268,7 @@ export const updateUserPlugins = (payload: t.TUpdateUserPlugins) => {
 export const getStartupConfig = (): Promise<config.TStartupConfig> => {
   // return request.get(endpoints.config());
   return Promise.resolve({
-    "appTitle": "BISHENG",
+    "appTitle": DEFAULT_BRAND_NAME,
     "socialLogins": [
       "github",
       "google",

@@ -1,4 +1,4 @@
-"""表单问卷 —— BiSheng 托管应用示例（零第三方依赖）。
+"""表单问卷 —— 三云Buddy 托管应用示例（零第三方依赖）。
 
 这个示例存在的理由是验证一条最小闭环：本地写的应用 → `bisheng deploy` →
 平台托管上线 → 所有人在应用广场里访问它。它刻意只用标准库，因为演示要验的是
@@ -115,7 +115,7 @@ def form_page() -> bytes:
         "表单问卷",
         f"""
         <h1>表单问卷</h1>
-        <p class="sub">一个跑在 BiSheng 托管运行时上的示例应用。</p>
+        <p class="sub">一个跑在 三云Buddy 托管运行时上的示例应用。</p>
         <form method="post" action="{url("/submit")}">
           {"".join(blocks)}
           <fieldset><legend>还想说点什么？（选填）</legend>

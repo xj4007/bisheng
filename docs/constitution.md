@@ -15,7 +15,7 @@
 | **C1** | DDD layered call chain | RULE-1 / 2 / 3 / 4 / 5 | VIOLATION (RULE-3 is WARNING during migration) |
 | **C1** | Backend holds no orchestration privilege (F054 K1): no docker / kubernetes SDK import, no `/var/run/docker.sock`, no `DOCKER_HOST` anywhere under `src/backend/bisheng/**`. Container lifecycle is driven by desired-state intents sent to the standalone `src/runtime-manager/` process, which is the sole holder of that access surface. | RULE-10 | VIOLATION |
 | **C2** | Dual-DB compatibility (MySQL + DM8) | — (review + CI) | — |
-| **C3** | Multi-tenancy auto-injection | — (review) | — |
+| **C3** | Multi-tenant read and write scope | — (review) | — |
 | **C4** | Permission unified entry point | RULE-8 / 9 | VIOLATION |
 | **C5** | Error-code convention | — (review) | — |
 | **C6** | No hardcoded secrets | RULE-7 | WARNING |
@@ -51,9 +51,12 @@ Every new feature must work on both dialects. **DM8 is not optional.**
 macOS: the DM8 driver (`dmPython`/`dmAsync`) is not installed (`sys_platform != 'darwin'`).
 **DM8 is a development hard-requirement** — always use `dialect_helpers`, never MySQL-only syntax. But **DM8 compatibility is *verified* by a central regression run** (pre-release / periodic, on Linux), **not by per-feature CI gates** — day-to-day it's held by this law + review, not by a per-PR DM8 test.
 
-## C3. Multi-Tenancy — Auto-Injected, Never Manual
+## C3. Multi-Tenant Data Isolation
 
-**Never write `WHERE tenant_id = X` manually.** SQLAlchemy events handle it automatically for 23+ tables.
+- **Ordinary ORM reads:** rely on the automatic filter for registered tenant-owned tables. If a query hides a tenant-owned table from the filter (for example, inside a subquery or `UNION`), attach the condition from `build_tenant_filter_clause()` to the relevant inner query.
+- **Bulk UPDATE and DELETE:** apply `apply_strict_tenant_filter()` in the DAO or repository under the verified target tenant's execution context. The operation must stay within that tenant even when the read scope includes other tenants. An explicitly authorized maintenance bypass must still constrain the write to its authorized scope.
+- **Raw SQL:** prefer an existing tenant-scoped ORM or repository path. If raw SQL is necessary, explicitly constrain it to the verified tenant or authorized tenant set using bound parameters.
+
 `multi_tenant.enabled=false` behaves identically to single-tenant (default `tenant_id=1`).
 
 ## C4. Permissions — Verified Business Target + Unified Action Runtime
@@ -146,6 +149,8 @@ grep -rhoE "Code(:\s*int)?\s*=\s*[0-9]{5}" src/backend/bisheng/common/errcode/*.
 - When you claim a number, add it here in the same change.
 
 - **F113 allocations (2026-10-28)**: 26071 owner/account tenant mismatch (403), 26072 owner current tenant unresolved (403), 26073 service-account management scope changed (409), in `common/errcode/open_api.py`. These continue the occupied 26070 management band; they do not allocate a new module.
+
+- **170 allocations (alpha2 F001, 2026-12-02)**: 17020 invalid usage events (400), 17021 payload too large (413), 17022 statistics scope denied (403), 17023 unsupported query (400), 17024 query budget exceeded (422), 17025 dependency unavailable (503). Owned by `common/errcode/telemetry.py`; these extend the existing telemetry module, with copy in all three api_errors locales.
 
 ## C6. No Hardcoded Secrets (RULE-7)
 

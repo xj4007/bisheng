@@ -1,6 +1,5 @@
 # register tasks
 # ruff: noqa: F401 - importing task modules is the Celery registration mechanism.
-from bisheng.worker.admin_scope.tasks import admin_scope_cleanup
 from bisheng.worker.app_publish.tasks import run_publish_pipeline
 from bisheng.worker.approval.tasks import execute_approval_outbox, retry_approval_outbox
 from bisheng.worker.commercial_license.tasks import refresh_etl_license
@@ -55,6 +54,7 @@ from bisheng.worker.permission.retry_failed_tuples import (
 )
 from bisheng.worker.resource_reference import sync_reference_root
 from bisheng.worker.runtime_audit.tasks import runtime_audit_export, runtime_audit_reconcile
+from bisheng.worker.telemetry.client_usage import sync_active_intervals, sync_client_activity, sync_model_calls
 from bisheng.worker.telemetry.mid_table import (
     sync_mid_app_increment,
     sync_mid_knowledge_increment,
@@ -69,7 +69,6 @@ register_dsh_tasks(bisheng_celery)
 
 __all__ = [
     "add",
-    "admin_scope_cleanup",
     "cleanup_succeeded_failed_tuples",
     "cleanup_superseded_collections",
     "continue_workflow",
@@ -96,10 +95,13 @@ __all__ = [
     "retry_knowledge_file_celery",
     "stop_workflow",
     "sweep_personal_skill_orphans",
+    "sync_active_intervals",
+    "sync_client_activity",
     "sync_information_articles",
     "sync_mid_app_increment",
     "sync_mid_knowledge_increment",
     "sync_mid_user_increment",
     "sync_mid_user_interact_dtl",
+    "sync_model_calls",
     "trigger_dispatch_task",
 ]

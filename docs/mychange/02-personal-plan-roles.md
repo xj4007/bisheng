@@ -18,20 +18,22 @@
 |---|---|---|
 | `enabled` | `false` | 总开关；关闭时注册与角色写入完全走原路径 |
 | `tenant_code` | `personal` | 个人用户归属租户的 `tenant_code`，必须与 `multi_tenant.default_tenant_code` 不同 |
-| `default_department_code` | `personal-users` | 个人用户主部门的 `dept_id` |
+| `default_department_code` | `personal-users` | 个人租户**挂载根部门**的 `dept_id`（该部门在 Root 租户树内，`is_tenant_root=1`、`mounted_tenant_id=个人租户 id`、`parent_id` 非空） |
 | `default_plan_role_name` | `personal-free` | 注册时绑定的套餐角色名（租户级 `role_name`） |
 | `plan_role_names` | `["personal-free", "personal-pro", "personal-ultra"]` | 计入“个人套餐角色”的角色名；同一用户必须恰好命中 1 个 |
 
 开启前需在数据库预置：
 
 1. `multi_tenant.enabled=true`、`credit_billing.enabled=true`。
-2. 独立租户 `tenant_code=personal`（`status=active`），不要复用默认注册租户。
-3. 该租户下 `status=active`、`is_deleted=0`、`dept_id=personal-users` 的部门。
+2. **挂载子租户** `tenant_code=personal`（`status=active`、`parent_tenant_id=Root`、`root_dept_id=挂载部门`），不要复用默认注册租户。用 `POST /api/v1/tenant/departments/{dept_id}/mount-tenant`（`TenantMountService.mount_child`）创建，不要用独立租户创建接口。
+3. 挂载根部门：`status=active`、`is_deleted=0`、`dept_id=personal-users`，位于 Root 租户树内且已挂载到个人租户。
 4. 该租户下 `role_type=tenant`、`department_id IS NULL`、`role_name=personal-free` 的角色（另按需创建 `personal-pro`/`personal-ultra`）。
 5. 默认套餐角色至少一条 `enabled=true` 的 `CreditRule(subject_type='ROLE', subject_id=角色 id)`。
 6. 在个人租户内为每个允许使用的模型建立 `ModelVisibility` 行（含 `credit_rate`）；个人租户没有行时按不可见处理。
 
 配置写入 `config.yaml` 时请放在部署模板的注释示例中，避免旧镜像拒绝未知 key；`personal_account` 默认关闭。
+
+> **为什么必须是挂载子租户**：独立租户（`POST /api/v1/tenant/`）的根部门 `is_tenant_root=0`、`mounted_tenant_id=NULL`，`TenantResolver.resolve_user_leaf_tenant` 只认 `is_tenant_root=1` 的祖先挂载点，找不到就回退 Root；而 `UserTenantSyncService.sync_user` 在注册与**登录**时都会按 leaf 重定位用户。独立租户里的个人用户会在下一次登录被迁回默认租户，套餐角色与 fail-closed 随之失效。代码按挂载形状校验（`is_tenant_root=1` + `mounted_tenant_id=个人租户` + `parent_id` 非空），不满足时注册直接失败。
 
 ### 1.1 运营注意（上线必查）
 
@@ -140,7 +142,7 @@ pnpm check-i18n                        # 后端错误码 vs zh-Hans key
 
 本次验证结果（Windows，项目 `.venv` 为 CPython 3.11）：
 
-- 新增 3 个测试文件共 21 项全部通过（`test/user/test_personal_account_registration.py` 14、`test/user/test_personal_plan_roles.py` 3、`test/dsh/test_personal_plan_policy.py` 4）。
+- 新增 3 个测试文件共 22 项全部通过（`test/user/test_personal_account_registration.py` 15、`test/user/test_personal_plan_roles.py` 3、`test/dsh/test_personal_plan_policy.py` 4）。
 - i18n：两个门禁均通过（`no new i18n drift`），10641 / 24007 三语齐全；本次本地用等价的 node 直调执行（`node packages/locales/scripts/build.mjs --check`、`node scripts/check-i18n.mjs`），CI 走上面的 pnpm 命令。
 - 相关既有测试集合共 58 passed / 11 failed / 17 errors；剩余失败与改动前主树基线逐项一致（Windows keyring 文件权限 1 项、`test_v300_role_read_compatibility.py` 的 `AuthJwt` 8 项、`test/dsh/test_unified_policy_repository.py` 的 `RolePolicyUnavailableError` 2 项、`test/common/test_yaml_settings_loading.py` 的 keyring 17 errors），无新增回归。
 - 新增/修改文件 `python -m compileall`、`git diff --check` 通过；新文件 `ruff check` 通过。修改的既有文件仅含改动前已存在的 RUF001 全角标点告警。

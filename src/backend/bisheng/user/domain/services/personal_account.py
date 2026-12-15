@@ -105,11 +105,18 @@ async def resolve_personal_registration() -> PersonalRegistrationContext | None:
                 raise PersonalAccountConfigError(
                     msg=f"personal account tenant {conf.tenant_code!r} was not found or is not active"
                 )
+            # The personal tenant must be a mounted child tenant: its root
+            # department lives in the Root tenant tree and points back through
+            # mounted_tenant_id. A standalone tenant's root department is never
+            # a leaf-tenant anchor, so login-time sync would relocate every
+            # personal user back to the registration tenant.
             department = (
                 await session.exec(
                     select(Department).where(
-                        Department.tenant_id == tenant.id,
                         Department.dept_id == conf.default_department_code,
+                        Department.is_tenant_root == 1,
+                        Department.mounted_tenant_id == tenant.id,
+                        Department.parent_id.is_not(None),
                         Department.status == "active",
                         Department.is_deleted == 0,
                     )
@@ -117,7 +124,10 @@ async def resolve_personal_registration() -> PersonalRegistrationContext | None:
             ).first()
             if department is None:
                 raise PersonalAccountConfigError(
-                    msg=f"personal account department {conf.default_department_code!r} was not found in tenant {conf.tenant_code!r}"
+                    msg=(
+                        f"personal account department {conf.default_department_code!r} is not the active mounted "
+                        f"root department of tenant {conf.tenant_code!r}"
+                    )
                 )
             role = (
                 await session.exec(

@@ -59,20 +59,26 @@ async def seed_personal_account(
     tenant_status="active",
     department_status="active",
     department_deleted=0,
+    department_mounted=True,
     with_role=True,
     with_rule=True,
     rule_enabled=True,
 ):
     async with AsyncSession(engine) as session:
         session.add(Tenant(id=5, tenant_code="personal", tenant_name="个人", status=tenant_status))
+        # Mounted child tenant: the root department stays in the Root tenant
+        # tree and points back at the personal tenant.
         session.add(
             Department(
                 id=10,
                 dept_id="personal-users",
                 name="个人用户",
-                tenant_id=5,
+                tenant_id=1,
+                parent_id=1,
                 status=department_status,
                 is_deleted=department_deleted,
+                is_tenant_root=1 if department_mounted else 0,
+                mounted_tenant_id=5 if department_mounted else None,
             )
         )
         if with_role:
@@ -126,13 +132,20 @@ async def test_inactive_personal_tenant_fails_closed(personal_db):
 
 async def test_missing_personal_department_fails_closed(personal_db):
     await seed_personal_account(personal_db, department_status="archived")
-    with pytest.raises(PersonalAccountConfigError, match="department 'personal-users' was not found"):
+    with pytest.raises(PersonalAccountConfigError, match="is not the active mounted root department"):
         await personal_account.resolve_personal_registration()
 
 
 async def test_deleted_personal_department_fails_closed(personal_db):
     await seed_personal_account(personal_db, department_deleted=1)
-    with pytest.raises(PersonalAccountConfigError, match="department 'personal-users' was not found"):
+    with pytest.raises(PersonalAccountConfigError, match="is not the active mounted root department"):
+        await personal_account.resolve_personal_registration()
+
+
+async def test_unmounted_personal_department_fails_closed(personal_db):
+    """A standalone tenant root is not a leaf anchor; login would relocate the user."""
+    await seed_personal_account(personal_db, department_mounted=False)
+    with pytest.raises(PersonalAccountConfigError, match="is not the active mounted root department"):
         await personal_account.resolve_personal_registration()
 
 

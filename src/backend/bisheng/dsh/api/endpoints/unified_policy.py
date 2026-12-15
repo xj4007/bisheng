@@ -140,6 +140,10 @@ async def month_credits(runtime, tenant_id: int, user_id: int, preview: CreditRu
 
     period = billing_period(datetime.now(UTC), runtime.settings.billing_timezone)
     if not settings.credit_billing.enabled:
+        from bisheng.user.domain.services.personal_account import is_personal_tenant_async
+
+        if await is_personal_tenant_async(tenant_id):
+            return {**period, **credit_balance(limit=0, used=None), "billing_enabled": False}
         return {**period, **credit_balance(limit=UNLIMITED_TOKEN_LIMIT, used=0), "billing_enabled": False}
     with profile_scope(tenant_id):
         if preview is None:

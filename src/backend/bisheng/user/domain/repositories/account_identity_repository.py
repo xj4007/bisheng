@@ -78,7 +78,10 @@ class AccountIdentityRepository:
                 if bootstrap:
                     first = session.get(User, 1) is None
                     user.user_id = 1 if first else None
-                    role_ids = [AdminRole if first else DefaultRole]
+                    if first:
+                        role_ids = [AdminRole]
+                    elif not role_ids:
+                        role_ids = [DefaultRole]
                 session.add(user)
                 session.flush()
                 if exact:

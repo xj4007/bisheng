@@ -445,6 +445,7 @@ class UserService:
 
         from bisheng.user.domain.rules.identity import validate_account, validate_nickname
         from bisheng.user.domain.services.account_identity_service import AccountIdentityService
+        from bisheng.user.domain.services.personal_account import resolve_personal_registration
 
         validate_account(user.external_id)
         validate_nickname(user.user_name)
@@ -453,23 +454,46 @@ class UserService:
         db_user = User.model_validate(user, update={"password": password_hash})
         db_user.source, db_user.delete, db_user.disable_source = "local", 0, None
         # Under JudgmentadminDoes the user exist
-        assigned_tenant_id = await cls._resolve_registration_tenant_id()
+        personal_registration = await resolve_personal_registration()
+        if personal_registration is None:
+            assigned_tenant_id = await cls._resolve_registration_tenant_id()
+        else:
+            assigned_tenant_id = personal_registration.tenant_id
 
         tenant_token = None
         if settings.multi_tenant.enabled:
             tenant_token = set_current_tenant_id(int(assigned_tenant_id))
         try:
-            db_user = await AccountIdentityService.acreate_local(db_user, bootstrap=True)
+            if personal_registration is None:
+                db_user = await AccountIdentityService.acreate_local(db_user, bootstrap=True)
+            else:
+                db_user = await AccountIdentityService.acreate_local(
+                    db_user,
+                    bootstrap=True,
+                    role_ids=[personal_registration.role_id],
+                )
+            if db_user.user_id == 1:
+                registration_role_ids = [AdminRole]
+            elif personal_registration is not None:
+                registration_role_ids = [personal_registration.role_id]
+            else:
+                registration_role_ids = [DefaultRole]
             await LegacyRBACSyncService.sync_user_auth_created(
                 db_user.user_id,
-                [AdminRole if db_user.user_id == 1 else DefaultRole],
+                registration_role_ids,
             )
 
             await cls._ensure_user_default_tenant_association(
                 db_user.user_id,
                 tenant_id=assigned_tenant_id,
             )
-            await cls._ensure_user_guest_department_membership(db_user.user_id)
+            if personal_registration is not None:
+                await cls._ensure_personal_department_membership(
+                    db_user.user_id,
+                    personal_registration.department_id,
+                )
+            else:
+                await cls._ensure_user_guest_department_membership(db_user.user_id)
             if settings.multi_tenant.enabled:
                 from bisheng.tenant.domain.services.user_tenant_sync_service import UserTenantSyncService
 
@@ -536,6 +560,21 @@ class UserService:
                 return
             department_id = int(dept.id)
 
+        from bisheng.department.domain.services.department_service import (
+            DepartmentMembershipProjectionService,
+        )
+
+        await DepartmentMembershipProjectionService.aadd_member(
+            user_id=user_id,
+            department_id=department_id,
+            is_primary=1,
+            source="local",
+            operator_id=user_id,
+        )
+
+    @classmethod
+    async def _ensure_personal_department_membership(cls, user_id: int, department_id: int) -> None:
+        """Join the configured personal-account primary department after registration."""
         from bisheng.department.domain.services.department_service import (
             DepartmentMembershipProjectionService,
         )

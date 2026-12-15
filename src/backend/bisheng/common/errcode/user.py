@@ -106,3 +106,8 @@ class UserGroupEmptyError(BaseErrorCode):
 class AdminUserUpdateForbiddenError(BaseErrorCode):
     Code: int = 10640
     Msg: str = "Administrator user information cannot be modified"
+
+
+class PersonalAccountConfigError(BaseErrorCode):
+    Code: int = 10641
+    Msg: str = "Personal account registration is not configured correctly"

@@ -89,10 +89,11 @@ export function DshLogin() {
                     <>
                         <p role="status">{t("dsh.loginRequired")}</p>
                         <Button variant="link" onClick={handleLogin}>{t("dsh.login")}</Button>
-                        {appConfig.register && (
+                        {appConfig.register && appConfig.personalAccountEnabled && (
                             // The platform has no standalone registration route: registration is
                             // an inline toggle on the login page, so this lands there with the
-                            // desktop return target already stored.
+                            // desktop return target already stored. Personal accounts only: an
+                            // install without them keeps the page as it was before registration.
                             <Button variant="link" asChild>
                                 <a href={homeUrl} onClick={rememberDesktopLoginReturnTo}>
                                     {t("login.noAccountRegister")}

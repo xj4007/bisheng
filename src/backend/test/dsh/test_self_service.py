@@ -163,6 +163,78 @@ async def test_usage_exposes_only_authorized_models_without_a_seat(monkeypatch):
     rt.sessions.revoke.assert_not_awaited()
 
 
+async def test_usage_reports_unconfigured_personal_plan(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(
+        sys.modules,
+        "bisheng.llm.domain.services.llm",
+        SimpleNamespace(LLMService=SimpleNamespace(get_dsh_model_snapshot=AsyncMock())),
+    )
+    import bisheng.user.domain.services.personal_account as personal_account
+    from bisheng.dsh import admin_runtime
+    from bisheng.dsh import runtime as model_runtime
+
+    rt = runtime()
+    rt.settings.billing_timezone = "Asia/Shanghai"
+    service = DshSelfService(rt)
+    monkeypatch.setattr(service, "identity", AsyncMock())
+    policy = SimpleNamespace(monthly_token_limit=0, version=1, quota_sync_state="READY", model_configs=[])
+    monkeypatch.setattr(model_runtime, "read_policy", AsyncMock(return_value=policy))
+    monkeypatch.setattr(admin_runtime, "read_available_models", AsyncMock(return_value=[]))
+    monkeypatch.setattr(admin_runtime, "read_unknown_pending", AsyncMock(return_value=None))
+    model = SimpleNamespace(
+        prepare_month=AsyncMock(
+            return_value={
+                "models": {},
+                "model_limits": {},
+                "used": 0,
+                "limit": 0,
+                "remaining": 0,
+                "source": "live",
+                "quota_state": "ready",
+                "as_of": "2026-09-10T00:00:00Z",
+            }
+        )
+    )
+    monkeypatch.setattr(model_runtime, "get_model_runtime", AsyncMock(return_value=model))
+    monkeypatch.setattr(personal_account, "read_personal_plan_unconfigured", AsyncMock(return_value=(True, True)))
+    result = await service.usage(USER)
+    assert result["quota_unconfigured"] is True
+    assert result["models_unconfigured"] is True
+    assert result["limit"] == 0 and result["used"] == 0
+
+
+async def test_profile_reports_personal_tenant_type_and_unconfigured_flags(monkeypatch):
+    import bisheng.user.domain.services.personal_account as personal_account
+    from bisheng.common.services.config_service import settings
+    from bisheng.core.config.personal_account import PersonalAccountConf
+    from bisheng.user.domain.services import dsh_display
+
+    rt = runtime()
+    service = DshSelfService(rt)
+    monkeypatch.setattr(
+        service,
+        "identity",
+        AsyncMock(return_value=SimpleNamespace(username="alice", tenant_code="personal")),
+    )
+    monkeypatch.setattr(
+        dsh_display,
+        "read_dsh_display_profiles",
+        AsyncMock(return_value={USER.user_id: {"department_name": "Engineering"}}),
+    )
+    monkeypatch.setattr(personal_account, "read_personal_plan_unconfigured", AsyncMock(return_value=(True, False)))
+    monkeypatch.setattr(settings, "personal_account", PersonalAccountConf(enabled=True, tenant_code="personal"))
+    result = await service.profile(USER)
+    assert result == {
+        "username": "alice",
+        "department_name": "Engineering",
+        "tenant_type": "personal",
+        "quota_unconfigured": True,
+        "models_unconfigured": False,
+    }
+
+
 async def test_annual_usage_uses_authenticated_identity_and_shared_summary(monkeypatch):
     from datetime import timedelta
 

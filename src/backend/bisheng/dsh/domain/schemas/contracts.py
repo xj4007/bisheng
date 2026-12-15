@@ -23,6 +23,7 @@ class DshUserDisplay(DshContract):
 class DshTenantDisplay(DshContract):
     id: SubjectId
     name: DisplayText
+    tenant_type: Literal["personal", "standard"] = "standard"
 
 
 class DshIdentitySnapshot(DshContract):

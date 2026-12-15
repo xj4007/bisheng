@@ -50,13 +50,25 @@ async def test_desktop_profile_reads_renamed_tenant_and_blocks_inactive_or_forei
     assert (await service.profile("2", "1001"))["tenant"]["name"] == "Original Enterprise"
     records.record = replace(records.record, tenant_name="Renamed Enterprise")
     result = await service.profile("2", "1001")
-    assert result["tenant"] == {"id": "2", "name": "Renamed Enterprise"}
+    assert result["tenant"] == {"id": "2", "name": "Renamed Enterprise", "tenant_type": "standard"}
     assert set(result) == {"user", "tenant"}
     with pytest.raises(DshUserDisabledError):
         await service.profile("3", "1001")
     records.record = replace(records.record, active=False)
     with pytest.raises(DshUserDisabledError):
         await service.profile("2", "1001")
+
+
+async def test_profile_marks_personal_tenant_only_when_personal_account_is_enabled(monkeypatch):
+    from bisheng.common.services.config_service import settings
+    from bisheng.core.config.personal_account import PersonalAccountConf
+
+    records = Records()
+    records.record = replace(records.record, tenant_name="Personal", tenant_code="personal")
+    service = IdentityService(None, records, Intent())
+    assert (await service.profile("2", "1001"))["tenant"]["tenant_type"] == "standard"
+    monkeypatch.setattr(settings, "personal_account", PersonalAccountConf(enabled=True, tenant_code="personal"))
+    assert (await service.profile("2", "1001"))["tenant"]["tenant_type"] == "personal"
 
 
 @pytest.mark.parametrize("changes", [{"username": " "}, {"natural_person": False}, {"tenant_active": False}])

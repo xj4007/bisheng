@@ -215,6 +215,54 @@ async def test_usage_fallback_keeps_unknown_null_and_projection_time(app_setup, 
         assert (await client.get("/api/v1/dsh/usage", headers=headers)).json()["quota_state"] == "unavailable"
 
 
+async def test_usage_distinguishes_unconfigured_personal_plan_from_exhausted(app_setup, monkeypatch):
+    app, _runtime, model_runtime, *_ = app_setup
+    policy = SimpleNamespace(monthly_token_limit=0, model_configs=[])
+    monkeypatch.setattr(endpoints, "read_policy", AsyncMock(return_value=policy))
+    snapshot = {
+        "used": 0,
+        "limit": 0,
+        "remaining": 0,
+        "models": {},
+        "model_limits": {},
+        "source": "live",
+        "quota_state": "ready",
+        "as_of": datetime(2026, 9, 1),
+    }
+    model_runtime.prepare_month = AsyncMock(return_value=snapshot)
+    monkeypatch.setattr(endpoints, "read_personal_plan_unconfigured", AsyncMock(return_value=(True, True)))
+    headers = {"Authorization": "Bearer dedicated"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://bisheng.example") as client:
+        unconfigured = (await client.get("/api/v1/dsh/usage", headers=headers)).json()
+        assert unconfigured["quota_state"] == "exhausted"
+        assert unconfigured["quota_unconfigured"] is True
+        assert unconfigured["models_unconfigured"] is True
+        assert unconfigured["used"] == 0 and unconfigured["limit"] == 0
+        monkeypatch.setattr(endpoints, "read_personal_plan_unconfigured", AsyncMock(return_value=(False, False)))
+        model_runtime.prepare_month = AsyncMock(return_value={**snapshot, "used": 12})
+        exhausted = (await client.get("/api/v1/dsh/usage", headers=headers)).json()
+        assert exhausted["quota_state"] == "exhausted"
+        assert exhausted["quota_unconfigured"] is False
+        assert exhausted["models_unconfigured"] is False
+        assert exhausted["used"] == 12
+
+
+async def test_models_reports_missing_visibility_only_for_empty_list(app_setup, monkeypatch):
+    app, _runtime, model_runtime, *_ = app_setup
+    headers = {"Authorization": "Bearer dedicated"}
+    monkeypatch.setattr(endpoints, "read_personal_plan_unconfigured", AsyncMock(return_value=(False, True)))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://bisheng.example") as client:
+        listed = (await client.get("/api/v1/dsh/models", headers=headers)).json()
+        assert listed["models_unconfigured"] is False
+        monkeypatch.setattr(
+            model_runtime.model,
+            "list_models",
+            AsyncMock(return_value={"object": "list", "data": []}),
+        )
+        empty = (await client.get("/api/v1/dsh/models", headers=headers)).json()
+        assert empty["data"] == [] and empty["models_unconfigured"] is True
+
+
 def test_billing_month_uses_timezone_and_year_rollover():
     result = endpoints.billing_period(datetime(2026, 12, 31, 16, tzinfo=UTC), "Asia/Shanghai")
     assert result["month"] == "2027-01"

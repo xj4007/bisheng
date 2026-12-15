@@ -4032,6 +4032,7 @@
     "managementUnavailable": "Client management is not available in this deployment.",
     "disabled": "Client is not enabled on this platform.",
     "entryHelp": "Open the desktop app to start a secure sign-in session.",
+    "personalPlanUnconfigured": "Your plan is not configured yet. Contact your administrator. You can still authorize Client, but models may be unavailable for now.",
     "openDesktop": "Open Client",
     "installHelp": "Contact your administrator to install the app. If your browser cannot open it, open it manually and enter the platform address below.",
     "server": "Platform address",

@@ -59,6 +59,8 @@ export function DshLogin() {
     }
     const profile = useDshProfile(user?.user_id, !!config?.enabled);
     const departmentName = profile?.department_name?.trim();
+    const personalPlanUnconfigured =
+        profile?.tenant_type === "personal" && (profile.quota_unconfigured || profile.models_unconfigured);
     const base = location.origin;
     const download = config?.download_url;
     const completed = !invalid && !failed && config?.enabled && !!user?.user_id && flow.status === "issued";
@@ -83,6 +85,9 @@ export function DshLogin() {
                         <h1 className="text-xl font-semibold">{t("dsh.title")}</h1>
                         <p className="break-all text-sm text-muted-foreground">{base}</p>
                     </>
+                )}
+                {!completed && !invalid && !failed && config?.enabled && personalPlanUnconfigured && (
+                    <p role="status">{t("dsh.personalPlanUnconfigured")}</p>
                 )}
                 {invalid ? (
                     <p role="alert">{t("dsh.unavailable")}</p>

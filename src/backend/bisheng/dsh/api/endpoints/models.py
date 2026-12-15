@@ -22,6 +22,7 @@ from bisheng.dsh.domain.services.access import DshPrincipal, principal_scope
 from bisheng.dsh.domain.services.model import PreparedStream
 from bisheng.dsh.domain.services.usage_projection import apply_current_policy_limits
 from bisheng.dsh.runtime import get_model_runtime, read_persisted_usage, read_policy
+from bisheng.user.domain.services.personal_account import read_personal_plan_unconfigured
 
 router = APIRouter(route_class=DshRoute)
 
@@ -76,7 +77,10 @@ async def profile(principal: DshPrincipal = Depends(desktop_principal), runtime:
 @router.get("/dsh/models")
 async def models(principal: DshPrincipal = Depends(desktop_principal), runtime: DshRuntime = Depends(get_runtime)):
     service = await get_model_runtime(runtime)
-    return await service.model.list_models(principal)
+    result = await service.model.list_models(principal)
+    _, no_visibility = await read_personal_plan_unconfigured(int(principal.tenant_id))
+    result["models_unconfigured"] = bool(no_visibility and not result.get("data"))
+    return result
 
 
 async def _complete(request, model, principal, runtime):
@@ -167,6 +171,8 @@ async def usage(
             "as_of": rfc3339(datetime.now(UTC)),
             "quota_state": "available",
             "billing_enabled": False,
+            "quota_unconfigured": False,
+            "models_unconfigured": False,
         }
     with principal_scope(principal):
         try:
@@ -190,6 +196,9 @@ async def usage(
                 snapshot = await read_persisted_usage(int(principal.user_id), period["month"])
             except Exception:
                 snapshot = None
+        no_rule, no_visibility = await read_personal_plan_unconfigured(int(principal.tenant_id))
+        quota_unconfigured = bool(no_rule and policy is not None)
+        models_unconfigured = bool(no_visibility and policy is not None and not policy.model_configs)
         if snapshot is None:
             limit = selected_limit if model_id is not None else (policy.monthly_token_limit if policy else None)
             return {
@@ -200,6 +209,8 @@ async def usage(
                 "source": "unavailable",
                 "as_of": None,
                 "quota_state": "unavailable",
+                "quota_unconfigured": quota_unconfigured,
+                "models_unconfigured": models_unconfigured,
             }
     if policy is not None:
         snapshot = apply_current_policy_limits(snapshot, policy, model_id=model_id)
@@ -215,6 +226,8 @@ async def usage(
                 "source": "unavailable",
                 "as_of": None,
                 "quota_state": "unavailable",
+                "quota_unconfigured": quota_unconfigured,
+                "models_unconfigured": models_unconfigured,
             }
         snapshot = {**snapshot, "used": used, "limit": limit, "remaining": limit - used}
     live = snapshot["source"] == "live"
@@ -229,4 +242,6 @@ async def usage(
         "source": "live" if live else "persisted",
         "as_of": rfc3339(snapshot["as_of"]),
         "quota_state": state,
+        "quota_unconfigured": quota_unconfigured,
+        "models_unconfigured": models_unconfigured,
     }

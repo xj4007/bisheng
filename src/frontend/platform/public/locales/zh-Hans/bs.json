@@ -3977,6 +3977,7 @@
     "managementUnavailable": "当前部署未开放客户端管理功能。",
     "disabled": "此平台尚未启用客户端",
     "entryHelp": "先打开客户端，再由客户端建立安全登录事务。",
+    "personalPlanUnconfigured": "套餐尚未配置，请联系管理员。你仍可继续授权，但模型可能暂时不可用。",
     "openDesktop": "打开客户端",
     "installHelp": "未安装时请联系管理员获取客户端。若浏览器未能打开应用，请手动打开客户端并填写下方平台地址。",
     "server": "平台地址",

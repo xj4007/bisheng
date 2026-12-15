@@ -4881,7 +4881,7 @@
       "profile": "Read your username and profile details",
       "email": "Read your email address",
       "offline_access": "Maintain offline access (issue refresh token)",
-      "dsh": "Access enterprise desktop model and workbench capabilities"
+      "dsh": "Access desktop model and workbench capabilities"
     },
     "consent": {
       "eyebrow": "OAuth 2.0 Authorization",

@@ -1,9 +1,7 @@
 import { LoadingState } from "@/components/bs-icons/loading/LoadingState";
 import { Button, Input } from '@bisheng/ui';
 import { Outlined } from "bisheng-icons";
-
-
-
+import { locationContext } from "@/contexts/locationContext";
 import { userContext } from "@/contexts/userContext";
 import { useDshBrowserConfig } from "@/hooks/useDshBrowserConfig";
 import { useDshProfile } from "@/hooks/useDshProfile";
@@ -17,6 +15,7 @@ import { callbackUrl, readAuthId, useDshAuthorization } from "./useDshAuthorizat
 export function DshLogin() {
     const { t } = useTranslation();
     const { user } = useContext(userContext);
+    const { appConfig } = useContext(locationContext);
     const { config, failed } = useDshBrowserConfig();
     const homeUrl = import.meta.env.BASE_URL;
     const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
@@ -90,6 +89,16 @@ export function DshLogin() {
                     <>
                         <p role="status">{t("dsh.loginRequired")}</p>
                         <Button variant="link" onClick={handleLogin}>{t("dsh.login")}</Button>
+                        {appConfig.register && (
+                            // The platform has no standalone registration route: registration is
+                            // an inline toggle on the login page, so this lands there with the
+                            // desktop return target already stored.
+                            <Button variant="link" asChild>
+                                <a href={homeUrl} onClick={rememberDesktopLoginReturnTo}>
+                                    {t("login.noAccountRegister")}
+                                </a>
+                            </Button>
+                        )}
                     </>
                 ) : failed ? (
                     <p role="alert">{t("dsh.unavailable")}</p>

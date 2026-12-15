@@ -3984,8 +3984,8 @@
     "login": "登录三云Buddy以继续",
     "loginRequired": "请先登录网页账号，登录后将返回此页面继续授权客户端。",
     "confirm": "确认",
-    "authorizeHelp": "以 {{name}}（{{tenant}}）的身份授权客户端使用企业模型。请确认这是你刚刚在客户端发起的登录。",
-    "authorize_without_tenant": "以 {{name}} 的身份授权客户端使用企业模型。请确认这是你刚刚在客户端发起的登录。",
+    "authorizeHelp": "以 {{name}}（{{tenant}}）的身份授权客户端使用平台模型。请确认这是你刚刚在客户端发起的登录。",
+    "authorize_without_tenant": "以 {{name}} 的身份授权客户端使用平台模型。请确认这是你刚刚在客户端发起的登录。",
     "authorize": "确认授权",
     "cancel": "拒绝授权",
     "auth_pending": "正在处理，请稍候…",
@@ -4264,7 +4264,7 @@
     "licenseDeploymentOnly": "Gateway 负责加载和更新 License，接入设置仅控制客户端的业务入口。",
     "department": "部门",
     "noDepartment": "未设置部门",
-    "authorizeWithDepartment": "以 {{name}}（{{department}}）的身份授权客户端使用企业模型。请确认这是你刚刚在客户端发起的登录。",
+    "authorizeWithDepartment": "以 {{name}}（{{department}}）的身份授权客户端使用平台模型。请确认这是你刚刚在客户端发起的登录。",
     "tokenUnits": {
       "trillion": "万亿",
       "hundredBillion": "千亿",
@@ -4826,7 +4826,7 @@
       "profile": "读取您的用户名与个人资料",
       "email": "读取您的电子邮箱地址",
       "offline_access": "保持长期登录状态（签发刷新令牌）",
-      "dsh": "访问企业桌面端模型与工作台能力"
+      "dsh": "访问桌面端模型与工作台能力"
     },
     "consent": {
       "eyebrow": "OAuth 2.0 授权确认",

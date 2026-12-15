@@ -81,18 +81,26 @@ class CreditRuleInput(CreditRuleValue):
         return self
 
 
-def effective_token_limit(*, user_id: int, departments: set[int], roles: set[int], rules: list[dict]) -> int:
+def effective_token_limit(
+    *,
+    user_id: int,
+    departments: set[int],
+    roles: set[int],
+    rules: list[dict],
+    default_limit: int = UNLIMITED_TOKEN_LIMIT,
+) -> int:
     """Use the highest enabled allowance across matching users, departments and roles.
 
     No matching enabled rule means no cap: enabling the client module must not
     cut off daily chat and task mode for everyone the admin has not configured.
     Once any rule matches it applies as written, including an explicit zero.
+    ``default_limit`` lets the personal tenant fail closed at zero.
     """
     memberships = {"USER": {user_id}, "DEPARTMENT": departments, "ROLE": roles}
     matching = [
         rule for rule in rules if rule["enabled"] and rule["subject_id"] in memberships.get(rule["subject_type"], set())
     ]
-    return max((rule["monthly_token_limit"] for rule in matching), default=UNLIMITED_TOKEN_LIMIT)
+    return max((rule["monthly_token_limit"] for rule in matching), default=default_limit)
 
 
 def credit_balance(*, limit: int, used: int | None) -> dict:

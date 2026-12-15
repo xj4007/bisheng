@@ -19,6 +19,7 @@ from bisheng.core.config.llm import LLMConf
 from bisheng.core.config.multi_tenant import MultiTenantConf
 from bisheng.core.config.open_platform import OpenApiConf, OpenMcpConf, OpenPlatformConf
 from bisheng.core.config.openfga import OpenFGAConf
+from bisheng.core.config.personal_account import PersonalAccountConf
 from bisheng.core.config.reconcile import ReconcileConf
 from bisheng.core.config.secret_crypto import (  # noqa: F401
     CredentialConfigurationError,
@@ -1271,6 +1272,7 @@ class Settings(BaseModel):
     information_conf: IntelligenceCenterConf = IntelligenceCenterConf()
     mcp: McpConf = McpConf()
     multi_tenant: MultiTenantConf = MultiTenantConf()
+    personal_account: PersonalAccountConf = PersonalAccountConf()
     # Open platform switch (three-stage: yaml → /env → appConfig) and open API
     # auth tuning; both models live in core/config/open_platform.py. Process-level,
     # not DB hot config.

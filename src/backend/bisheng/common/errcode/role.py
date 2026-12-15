@@ -35,3 +35,8 @@ class RoleBuiltinProtectedError(BaseErrorCode):
 class QuotaConfigInvalidError(BaseErrorCode):
     Code: int = 24005
     Msg: str = "Invalid quota_config or department_id value"
+
+
+class PersonalPlanRoleRequiredError(BaseErrorCode):
+    Code: int = 24007
+    Msg: str = "A personal account must have exactly one personal plan role"

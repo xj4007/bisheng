@@ -262,11 +262,15 @@ class PolicyBindingRepository:
                 if home != expected_home:
                     raise RolePolicyUnavailableError()
                 existing = {row.role_id for row in subject.bindings}
+                final_role_ids = (existing - set(replace_ids)) | set(picked)
                 legal = {role.id for role in definitions if eligible_role(role, home, supported)}
                 if not set(picked).issubset({role.id for role in definitions}) or not (set(picked) - existing).issubset(
                     legal
                 ):
                     raise RolePolicyUnavailableError()
+                from bisheng.user.domain.services.personal_account import enforce_personal_plan_role
+
+                await enforce_personal_plan_role(session, home, definitions, final_role_ids)
                 removed = set()
                 for row in subject.bindings:
                     # Reads retain historical bindings across storage tenants;

@@ -16,6 +16,7 @@ from bisheng.dsh.domain.repositories.admin_operation import require_tenant
 from bisheng.dsh.domain.repositories.subject_policy import DshSubjectPolicyRepository
 from bisheng.dsh.domain.schemas.model_policy import DshModelPolicyState, DshPolicySnapshot
 from bisheng.dsh.domain.schemas.unified_policy import (
+    UNLIMITED_TOKEN_LIMIT,
     CreditRuleValue,
     ModelVisibilityInput,
     PolicySubject,
@@ -28,6 +29,11 @@ class UnifiedPolicyRepository:
     def __init__(self, session: Session):
         self.session = session
         self.memberships = DshSubjectPolicyRepository(session)
+
+    def _is_personal_tenant(self) -> bool:
+        from bisheng.user.domain.services.personal_account import is_personal_tenant
+
+        return is_personal_tenant(require_tenant(), self.session)
 
     def _validate_subject(self, subject: PolicySubject):
         if subject.kind in {"DEPARTMENT", "ROLE"}:
@@ -181,6 +187,7 @@ class UnifiedPolicyRepository:
     def preview_user_limit(self, user_id: int, value: CreditRuleValue) -> int:
         """The effective limit if this user's own rule were saved as ``value``; writes nothing (F016)."""
         require_tenant()
+        personal = self._is_personal_tenant()
         departments = self.memberships._department_ancestor_ids(user_id, [])
         roles = self.memberships._role_ids(user_id)
         with strict_tenant_filter():
@@ -197,15 +204,23 @@ class UnifiedPolicyRepository:
                 "monthly_token_limit": value.monthly_token_limit,
             }
         )
-        return effective_token_limit(user_id=user_id, departments=departments, roles=roles, rules=rules)
+        return effective_token_limit(
+            user_id=user_id,
+            departments=departments,
+            roles=roles,
+            rules=rules,
+            default_limit=0 if personal else UNLIMITED_TOKEN_LIMIT,
+        )
 
     def visible_model_ids(self, user_id: int, model_ids: list[int]) -> set[int]:
         """Models of ``model_ids`` this user may pick in either deployment mode.
 
-        A model without a stored visibility row is visible to everyone; a stored
+        A model without a stored visibility row is visible to everyone, except in
+        the configured personal tenant, which fails closed to invisible. A stored
         row applies exactly as under DSH. Credits are not involved.
         """
         require_tenant()
+        personal = self._is_personal_tenant()
         if not model_ids:
             return set()
         with strict_tenant_filter():
@@ -224,7 +239,10 @@ class UnifiedPolicyRepository:
         visible = set()
         for model_id in model_ids:
             row = rows.get(model_id)
-            if row is None or ModelVisibilityInput(**self.visibility_payload(row)).permits(
+            if row is None:
+                if not personal:
+                    visible.add(model_id)
+            elif ModelVisibilityInput(**self.visibility_payload(row)).permits(
                 user_id=user_id, departments=departments, roles=roles
             ):
                 visible.add(model_id)
@@ -232,6 +250,7 @@ class UnifiedPolicyRepository:
 
     def effective(self, user_id: int, *, lock: bool = False, model_ids: list[int] | None = None) -> DshPolicySnapshot:
         tenant = require_tenant()
+        personal = self._is_personal_tenant()
         if lock:
             self.memberships._lock_tenant()
         departments = self.memberships._department_ancestor_ids(user_id, [])
@@ -244,7 +263,11 @@ class UnifiedPolicyRepository:
             ).one_or_none()
         epoch = ledger.quota_epoch if ledger else 1
         limit = effective_token_limit(
-            user_id=user_id, departments=departments, roles=roles, rules=[row.model_dump() for row in rules]
+            user_id=user_id,
+            departments=departments,
+            roles=roles,
+            rules=[row.model_dump() for row in rules],
+            default_limit=0 if personal else UNLIMITED_TOKEN_LIMIT,
         )
         rows = [
             DshModelPolicyState(
@@ -262,7 +285,7 @@ class UnifiedPolicyRepository:
                 user_id=user_id, departments=departments, roles=roles
             )
         ]
-        if model_ids:
+        if model_ids and not personal:
             # 未在 dsh_model_visibility 建行的在线模型，与 visible_model_ids 保持一致按全员可见补齐
             configured = {row.model_id for row in models}
             for model_id in dict.fromkeys(model_ids):

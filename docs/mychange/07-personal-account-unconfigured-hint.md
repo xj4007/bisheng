@@ -33,6 +33,7 @@
 | --- | --- |
 | `test/dsh/test_models_api.py` | 新增 `test_usage_distinguishes_unconfigured_personal_plan_from_exhausted`（同为 `exhausted` 时用附加布尔区分套餐未配置与真实用尽）与 `test_models_reports_missing_visibility_only_for_empty_list`。 |
 | `test/dsh/test_self_service.py` | 新增 `/dsh/me/usage` 未配置标记与 `/dsh/me/profile` 个人身份/未配置字段测试。 |
+| `test/dsh/test_personal_plan_switch_off.py` | 新增开关关闭专项用例（不依赖 `DSH_TEST_DATABASE_URL`/Redis）：`personal_account.enabled=false` 时 `personal_tenant_type("personal")` 为 `"standard"`、`read_personal_plan_unconfigured` 直接返回 `(False, False)` 且不查库、`/dsh/usage` 与 `/dsh/models` 的未配置标记不置真。 |
 | `test/dsh/test_identity.py` | 更新 `/dsh/profile` 的 tenant 精确断言；新增个人租户类型测试（开关开启才标 `personal`）。 |
 | `test/dsh/test_profile_avatar.py`、`test/dsh/test_platform_ticket_exchange.py` | 同步 tenant 对象的精确断言（新增 `tenant_type: "standard"`）。 |
 
@@ -58,6 +59,7 @@
 ```bash
 # 后端（在 src/backend 下）
 uv run pytest test/user/test_personal_account_registration.py test/user/test_personal_plan_roles.py test/dsh/test_personal_plan_policy.py -q
+uv run pytest test/dsh/test_personal_plan_switch_off.py -q
 uv run pytest test/dsh/test_models_api.py test/dsh/test_self_service.py test/dsh/test_identity.py test/dsh/test_profile_avatar.py test/dsh/test_platform_ticket_exchange.py -q
 uv run ruff format --check <改动的 Python 文件>
 uv run ruff check <改动的 Python 文件>
@@ -70,6 +72,13 @@ pnpm check-i18n
 
 git diff --check
 ```
+
+已实测（2026-12-16，Windows，Python 3.11.15 / pytest 9.0.3；worktree `src/backend`，`PYTHONPATH` 指向 `tmp/win-pytest-shim`、`BS_SECRET_KEYS_FILE=' '`；以 `.venv\Scripts\python.exe -m pytest` 运行）：
+
+- `pytest test/dsh/test_personal_plan_switch_off.py -q`：`2 passed`。
+- 新增文件 + 邻近未配置用例（`test_models_api.py` 的两个未配置用例、`test_self_service.py` 的 `usage`/`profile` 未配置用例、`test_identity.py` 的个人租户类型用例）：`7 passed`。
+- `ruff format --check test/dsh/test_personal_plan_switch_off.py`：`1 file already formatted`；`ruff check test/dsh/test_personal_plan_switch_off.py`：`All checks passed!`。
+- `git diff --check`：通过（无空白错误）。
 
 ## 已知限制
 

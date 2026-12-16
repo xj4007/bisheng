@@ -2,6 +2,28 @@
 
 This directory contains manual maintenance and migration scripts for the backend.
 
+## Personal-account tenant bootstrap
+
+Idempotent initialization for the personal plan: creates or reuses the mounted
+child tenant, plan roles with the minimal desktop menus, role monthly credits
+and the requested model visibility rows, then prints the `personal_account`
+config snippet and any unconfigured items. Run from `src/backend` with the same
+`config` as the API and an active Root global-super operator:
+
+```bash
+python scripts/personal_account_bootstrap.py --operator-user-id 1 \
+  --tenant-name "Personal Users" --parent-department-id 2 --department-name "Personal Users" \
+  --plan personal-free=10 --plan personal-pro=500 --plan personal-ultra=2000 \
+  --visible-model 1=everyone --shared-provider-id 4
+```
+
+Requires `multi_tenant.enabled` and `credit_billing.enabled`. Existing records
+and permissions are kept, not overwritten. A newly mounted tenant seeds its
+builtin skills on the next backend startup. Exit code 2 means a precondition or
+argument failed, 3 means a conflicting existing state, and 1 an unexpected
+runtime failure. See
+[the operations checklist](../../../docs/mychange/05-personal-account-bootstrap.md).
+
 ## File/folder edit Catalog upgrade (beta2)
 
 Run `python scripts/upgrade_knowledge_edit_scopes.py plan` with the live service

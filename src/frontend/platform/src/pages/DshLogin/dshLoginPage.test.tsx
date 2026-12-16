@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DshLogin } from './index'
 import { consumeLoginReturnTo } from '@/utils/loginReturnTo'
 import { getDshBrowserConfig } from '@/controllers/API/dshSettings'
+import { logoutApi } from '@/controllers/API/user'
 import request from '@/controllers/request'
 import { authorizeDsh, denyDsh } from '@/controllers/API/dsh'
 vi.mock('@/controllers/request', () => ({ default: { get: vi.fn() } }))
+vi.mock('@/controllers/API/user', () => ({ logoutApi: vi.fn().mockResolvedValue(undefined) }))
 
 const identity = vi.hoisted(() => ({ user: null as null | {
     user_id: number; user_name: string; tenant_name?: string | null; leaf_tenant_name?: string | null;
@@ -38,6 +40,7 @@ function renderPage() {
 beforeEach(() => {
     vi.mocked(getDshBrowserConfig).mockResolvedValue({ management_enabled: true, enabled: true, download_url: null, launch_url: 'dsh-desktop://login' })
     vi.mocked(request.get).mockResolvedValue({ department_name: null })
+    vi.mocked(logoutApi).mockClear()
     assign.mockClear()
     vi.mocked(authorizeDsh).mockClear()
     identity.user = null
@@ -146,6 +149,16 @@ describe('desktop consent identity', () => {
         await waitFor(() => expect(screen.getByText(/Authorize Client as/).textContent).toContain(expected))
         expect(screen.queryByText(/Hidden Tenant/)).toBeNull()
         expect(screen.getByText(/Authorize Client as/).textContent).not.toContain('()')
+    })
+
+    it('lets a signed-in user switch accounts before authorizing', async () => {
+        identity.user = { user_id: 1, user_name: 'dshadmin' }
+        vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login?auth_id=fixture', search: '?auth_id=fixture', assign })
+        renderPage()
+        fireEvent.click(await screen.findByRole('button', { name: english.dsh.switchAccount }))
+        await waitFor(() => expect(logoutApi).toHaveBeenCalledTimes(1))
+        expect(assign).toHaveBeenCalledWith('/')
+        expect(consumeLoginReturnTo()).toBe(origin + '/desktop-login?auth_id=fixture')
     })
 })
 

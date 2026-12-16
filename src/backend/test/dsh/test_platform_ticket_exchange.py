@@ -60,7 +60,7 @@ def platform_app(tmp_path):
             profile=AsyncMock(
                 return_value={
                     "user": {"id": "7", "username": "alice", "display_name": "Alice"},
-                    "tenant": {"id": "9", "name": "Enterprise"},
+                    "tenant": {"id": "9", "name": "Enterprise", "tenant_type": "standard"},
                 }
             )
         ),
@@ -114,7 +114,7 @@ async def test_real_pkce_one_time_ticket_issues_unified_refresh_and_logout(platf
             assert result.status_code == 200
             data = result.json()
             assert data["user"] == {"id": "7", "username": "alice", "display_name": "Alice"}
-            assert data["tenant"] == {"id": "9", "name": "Enterprise"}
+            assert data["tenant"] == {"id": "9", "name": "Enterprise", "tenant_type": "standard"}
             assert service.decode(data["access_token"])["client_id"] == "bisheng-desktop"
             assert (await client.post("/api/v1/dsh/token", json=body)).status_code == 400
             refreshed = await client.post(

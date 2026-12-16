@@ -71,7 +71,7 @@ async def test_bearer_profile_reads_live_avatar_without_renewing_activity(profil
                         "external_id": "account.alice",
                         "avatar": avatar,
                     },
-                    "tenant": {"id": "2", "name": "Enterprise"},
+                    "tenant": {"id": "2", "name": "Enterprise", "tenant_type": "standard"},
                 }
                 assert response.headers["cache-control"] == "no-store"
                 assert response.headers["referrer-policy"] == "no-referrer"

@@ -149,6 +149,23 @@ describe('desktop consent identity', () => {
     })
 })
 
+describe('personal plan hint', () => {
+    it('shows a non-blocking configuration hint for an unconfigured personal account', async () => {
+        vi.mocked(request.get).mockResolvedValue({
+            department_name: null,
+            tenant_type: 'personal',
+            quota_unconfigured: true,
+            models_unconfigured: false,
+        })
+        identity.user = { user_id: 1, user_name: 'dshadmin' }
+        vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login?auth_id=fixture', search: '?auth_id=fixture', assign })
+        renderPage()
+        expect(await screen.findByText(english.dsh.personalPlanUnconfigured)).toBeVisible()
+        expect(screen.getByRole('button', { name: english.dsh.authorize })).toBeEnabled()
+        expect(authorizeDsh).not.toHaveBeenCalled()
+    })
+})
+
 describe('desktop authorization completion', () => {
     async function authorize(useFakeTimers = false) {
         identity.user = { user_id: 1, user_name: 'dshadmin' }

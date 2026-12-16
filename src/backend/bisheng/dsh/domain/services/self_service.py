@@ -21,11 +21,19 @@ class DshSelfService:
 
     async def profile(self, user):
         from bisheng.user.domain.services.dsh_display import read_dsh_display_profiles
+        from bisheng.user.domain.services.personal_account import personal_tenant_type, read_personal_plan_unconfigured
 
         identity = await self.identity(user)
         with profile_scope(user.tenant_id):
             profiles = await read_dsh_display_profiles([user.user_id])
-        return {"username": identity.username, "department_name": profiles.get(user.user_id, {}).get("department_name")}
+            quota_unconfigured, models_unconfigured = await read_personal_plan_unconfigured(int(user.tenant_id))
+        return {
+            "username": identity.username,
+            "department_name": profiles.get(user.user_id, {}).get("department_name"),
+            "tenant_type": personal_tenant_type(getattr(identity, "tenant_code", None)),
+            "quota_unconfigured": quota_unconfigured,
+            "models_unconfigured": models_unconfigured,
+        }
 
     async def usage_summary(self, user):
         from datetime import datetime, timedelta
@@ -45,6 +53,7 @@ class DshSelfService:
         from bisheng.dsh.admin_runtime import build_policy_view, read_available_models, read_unknown_pending
         from bisheng.dsh.runtime import get_model_runtime, read_persisted_usage, read_policy
         from bisheng.llm.domain.services.llm import LLMService
+        from bisheng.user.domain.services.personal_account import read_personal_plan_unconfigured
 
         await self.identity(user)
 
@@ -66,8 +75,11 @@ class DshSelfService:
                 unknown_reader=read_unknown_pending,
             )
             result = await view(user.user_id)
+            no_rule, no_visibility = await read_personal_plan_unconfigured(int(user.tenant_id))
         usage = result["usage"]
         amounts = usage.get("models") or {}
+        quota_unconfigured = bool(no_rule and policy is not None)
+        models_unconfigured = bool(no_visibility and policy is not None and not candidates)
         return {
             "month": usage["month"],
             "billing_timezone": self.runtime.settings.billing_timezone,
@@ -77,6 +89,8 @@ class DshSelfService:
             "limit": usage["limit"],
             "used": usage["used"],
             "remaining": usage["remaining"],
+            "quota_unconfigured": quota_unconfigured,
+            "models_unconfigured": models_unconfigured,
             "models": [
                 {
                     "model_id": model["id"],

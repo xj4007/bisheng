@@ -8,14 +8,14 @@ from sqlmodel import select
 from bisheng.common.errcode.role import PersonalPlanRoleRequiredError
 from bisheng.common.errcode.user import PersonalAccountConfigError
 from bisheng.common.services.config_service import settings
-from bisheng.core.context.tenant import bypass_tenant_filter
+from bisheng.core.context.tenant import bypass_tenant_filter, tenant_execution_scope
 from bisheng.core.database import get_async_db_session, get_sync_db_session
 from bisheng.database.constants import AdminRole
 from bisheng.database.models.department import Department
 from bisheng.database.models.role import Role
 from bisheng.database.models.role_access import AccessType, RoleAccess, WebMenuResource
 from bisheng.database.models.tenant import Tenant
-from bisheng.dsh.domain.models.unified_policy import CreditRule
+from bisheng.dsh.domain.models.unified_policy import CreditRule, ModelVisibility
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,42 @@ PERSONAL_PLAN_MINIMAL_MENUS: tuple[str, ...] = (
 
 def personal_account_enabled() -> bool:
     return bool(settings.personal_account.enabled)
+
+
+def personal_tenant_type(tenant_code: str | None) -> str:
+    """Classify a tenant for the desktop identity display."""
+    conf = settings.personal_account
+    if conf.enabled and tenant_code and tenant_code == conf.tenant_code:
+        return "personal"
+    return "standard"
+
+
+async def read_personal_plan_unconfigured(tenant_id: int) -> tuple[bool, bool]:
+    """Return (quota_unconfigured, models_unconfigured) for a personal tenant.
+
+    A personal tenant has no effective allowance until an enabled credit rule
+    exists, and no visible models until a model visibility row exists. Other
+    tenants and disabled switches are never reported as unconfigured.
+    """
+    if not settings.personal_account.enabled or not settings.credit_billing.enabled:
+        return False, False
+
+    def read() -> tuple[bool, bool]:
+        with tenant_execution_scope(int(tenant_id)):
+            with get_sync_db_session() as session:
+                if not is_personal_tenant(int(tenant_id), session):
+                    return False, False
+                has_rule = session.exec(
+                    select(CreditRule.id)
+                    .where(CreditRule.tenant_id == int(tenant_id), CreditRule.enabled.is_(True))
+                    .limit(1)
+                ).first()
+                has_visibility = session.exec(
+                    select(ModelVisibility.id).where(ModelVisibility.tenant_id == int(tenant_id)).limit(1)
+                ).first()
+                return has_rule is None, has_visibility is None
+
+    return await asyncio.to_thread(read)
 
 
 def resolve_personal_tenant_id(session) -> int | None:

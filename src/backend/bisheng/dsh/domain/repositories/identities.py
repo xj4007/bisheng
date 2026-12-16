@@ -27,6 +27,7 @@ class CurrentIdentityRecords:
                 username=user.user_name or "",
                 display_name=getattr(user, "display_name", None),
                 tenant_name=tenant.tenant_name if tenant else None,
+                tenant_code=getattr(tenant, "tenant_code", None),
                 profile_version=user.dsh_profile_version,
                 active=user.delete == 0,
                 tenant_active=bool(
@@ -52,7 +53,7 @@ class CurrentIdentityRecords:
                 return None
             membership = await UserTenantDao.aget_active_user_tenant(int(user_id))
             if membership is None or str(membership.tenant_id) != tenant_id:
-                # 切租户或新租户管理员在目标租户拥有 UserTenant 行但非主部门叶子，按目标租户补查成员关系
+                # 切租户或新租户管理员在目标租户拥有 UserTenant 行但非主部门叶子; 按目标租户补查成员关系
                 with bypass_tenant_filter():
                     membership = await UserTenantDao.aget_user_tenant(int(user_id), int(tenant_id))
                 if membership is None:
@@ -64,6 +65,7 @@ class CurrentIdentityRecords:
                 username=user.user_name or "",
                 display_name=getattr(user, "display_name", None),
                 tenant_name=tenant.tenant_name if tenant else None,
+                tenant_code=getattr(tenant, "tenant_code", None),
                 profile_version=user.dsh_profile_version,
                 active=user.delete == 0,
                 tenant_active=bool(tenant and tenant.status == "active" and membership.status == "active"),

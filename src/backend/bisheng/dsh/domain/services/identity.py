@@ -68,6 +68,8 @@ class IdentityService:
             reason = "tenant_unavailable"
         if reason:
             return DshIdentitySnapshot(tenant_id=tenant_id, user_id=user_id, active=False, reason=reason), None
+        from bisheng.user.domain.services.personal_account import personal_tenant_type
+
         snapshot = DshIdentitySnapshot(
             tenant_id=tenant_id,
             user_id=user_id,
@@ -77,7 +79,11 @@ class IdentityService:
                 username=record.username,
                 display_name=(record.display_name or "").strip() or record.username,
             ),
-            tenant=DshTenantDisplay(id=tenant_id, name=(record.tenant_name or "").strip() or f"Tenant {tenant_id}"),
+            tenant=DshTenantDisplay(
+                id=tenant_id,
+                name=(record.tenant_name or "").strip() or f"Tenant {tenant_id}",
+                tenant_type=personal_tenant_type(record.tenant_code),
+            ),
             profile_version=record.profile_version,
         )
         return snapshot, record

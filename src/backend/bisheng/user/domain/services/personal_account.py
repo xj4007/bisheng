@@ -13,6 +13,7 @@ from bisheng.core.database import get_async_db_session, get_sync_db_session
 from bisheng.database.constants import AdminRole
 from bisheng.database.models.department import Department
 from bisheng.database.models.role import Role
+from bisheng.database.models.role_access import AccessType, RoleAccess, WebMenuResource
 from bisheng.database.models.tenant import Tenant
 from bisheng.dsh.domain.models.unified_policy import CreditRule
 
@@ -22,6 +23,19 @@ class PersonalRegistrationContext:
     tenant_id: int
     department_id: int
     role_id: int
+
+
+# WEB_MENU keys every personal plan role must carry (计划 §3.1): without them a
+# personal user lands on /workspace with an empty sidebar. LINSIGHT_TASK_MODE
+# (灵思任务模式) is intentionally not required — opening it for a plan tier is a
+# business decision, and the check is coverage-based so operators may grant it
+# on top. The PR-E bootstrap writes these as menu_ids via RoleService.
+PERSONAL_PLAN_MINIMAL_MENUS: tuple[str, ...] = (
+    WebMenuResource.WORKSTATION.value,
+    WebMenuResource.HOME.value,
+    WebMenuResource.APPS.value,
+    WebMenuResource.SUBSCRIPTION.value,
+)
 
 
 def personal_account_enabled() -> bool:
@@ -142,6 +156,24 @@ async def resolve_personal_registration() -> PersonalRegistrationContext | None:
             if role is None:
                 raise PersonalAccountConfigError(
                     msg=f"personal plan role {conf.default_plan_role_name!r} was not found in tenant {conf.tenant_code!r}"
+                )
+            granted_menus = set(
+                (
+                    await session.exec(
+                        select(RoleAccess.third_id).where(
+                            RoleAccess.role_id == role.id,
+                            RoleAccess.type == AccessType.WEB_MENU.value,
+                        )
+                    )
+                ).all()
+            )
+            missing_menus = [menu for menu in PERSONAL_PLAN_MINIMAL_MENUS if menu not in granted_menus]
+            if missing_menus:
+                raise PersonalAccountConfigError(
+                    msg=(
+                        f"personal plan role {conf.default_plan_role_name!r} is missing required menu permissions: "
+                        f"{', '.join(missing_menus)}"
+                    )
                 )
             rule = (
                 await session.exec(

@@ -15,6 +15,7 @@ from bisheng.common.services.config_service import settings
 from bisheng.core.config.personal_account import PersonalAccountConf
 from bisheng.database.models.department import Department
 from bisheng.database.models.role import Role
+from bisheng.database.models.role_access import AccessType, RoleAccess
 from bisheng.database.models.tenant import Tenant
 from bisheng.dsh.domain.models.unified_policy import CreditRule
 from bisheng.user.domain.models.user import User, UserCreate
@@ -23,6 +24,8 @@ from bisheng.user.domain.services import user as users
 from bisheng.user.domain.services.account_identity_service import AccountIdentityService
 from bisheng.user.domain.services.personal_account import PersonalRegistrationContext
 
+MINIMAL_MENUS = ("workstation", "home", "apps", "subscription")
+
 
 @pytest.fixture
 def personal_db(tmp_path, monkeypatch):
@@ -30,7 +33,14 @@ def personal_db(tmp_path, monkeypatch):
     sync_engine = create_engine(f"sqlite:///{db_path}")
     SQLModel.metadata.create_all(
         sync_engine,
-        tables=[Tenant.__table__, Department.__table__, Role.__table__, CreditRule.__table__, User.__table__],
+        tables=[
+            Tenant.__table__,
+            Department.__table__,
+            Role.__table__,
+            RoleAccess.__table__,
+            CreditRule.__table__,
+            User.__table__,
+        ],
     )
     # The bootstrap super admin already exists, so registration is not the
     # first one and the personal-account path is reachable.
@@ -63,6 +73,7 @@ async def seed_personal_account(
     with_role=True,
     with_rule=True,
     rule_enabled=True,
+    role_menus=MINIMAL_MENUS,
 ):
     async with AsyncSession(engine) as session:
         session.add(Tenant(id=5, tenant_code="personal", tenant_name="个人", status=tenant_status))
@@ -83,6 +94,12 @@ async def seed_personal_account(
         )
         if with_role:
             session.add(Role(id=20, role_name="personal-free", role_type="tenant", tenant_id=5))
+            session.add_all(
+                [
+                    RoleAccess(role_id=20, third_id=menu, type=AccessType.WEB_MENU.value, tenant_id=5)
+                    for menu in role_menus
+                ]
+            )
         if with_role and with_rule:
             session.add(
                 CreditRule(
@@ -159,6 +176,28 @@ async def test_missing_enabled_credit_rule_fails_closed(personal_db):
     await seed_personal_account(personal_db, rule_enabled=False)
     with pytest.raises(PersonalAccountConfigError, match="no enabled monthly credit rule"):
         await personal_account.resolve_personal_registration()
+
+
+async def test_plan_role_without_menu_permissions_fails_closed(personal_db):
+    await seed_personal_account(personal_db, role_menus=())
+    with pytest.raises(
+        PersonalAccountConfigError,
+        match="missing required menu permissions: workstation, home, apps, subscription",
+    ):
+        await personal_account.resolve_personal_registration()
+
+
+async def test_plan_role_with_partial_menu_permissions_names_missing_items(personal_db):
+    await seed_personal_account(personal_db, role_menus=("workstation", "home", "subscription"))
+    with pytest.raises(PersonalAccountConfigError, match=r"missing required menu permissions: apps$"):
+        await personal_account.resolve_personal_registration()
+
+
+async def test_plan_role_with_extra_menu_permissions_succeeds(personal_db):
+    """Operators may grant more than the minimum; validation only checks coverage."""
+    await seed_personal_account(personal_db, role_menus=(*MINIMAL_MENUS, "linsight_task_mode", "model"))
+    context = await personal_account.resolve_personal_registration()
+    assert context == PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20)
 
 
 async def test_personal_account_requires_multi_tenant(personal_db, monkeypatch):

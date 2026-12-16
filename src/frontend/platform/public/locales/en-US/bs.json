@@ -4039,6 +4039,7 @@
     "copyServer": "Copy platform address",
     "login": "Sign in to 三云Buddy",
     "loginRequired": "Sign in to your web account first. After signing in, you will return here to authorize the client.",
+    "switchAccount": "Switch account",
     "confirm": "Confirm",
     "authorizeHelp": "Authorize Client as {{name}} ({{tenant}}). Confirm that you started this sign-in in the desktop app.",
     "authorize_without_tenant": "Authorize Client as {{name}}. Confirm that you started this sign-in in the desktop app.",

@@ -5,6 +5,7 @@ import { locationContext } from "@/contexts/locationContext";
 import { userContext } from "@/contexts/userContext";
 import { useDshBrowserConfig } from "@/hooks/useDshBrowserConfig";
 import { useDshProfile } from "@/hooks/useDshProfile";
+import { logoutApi } from "@/controllers/API/user";
 import { copyText } from "@/utils";
 import { dshLaunchUrl } from "@/utils/dshLaunch";
 import { rememberDesktopLoginReturnTo } from "@/utils/loginReturnTo";
@@ -19,6 +20,7 @@ export function DshLogin() {
     const { config, failed } = useDshBrowserConfig();
     const homeUrl = import.meta.env.BASE_URL;
     const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+    const [switchingAccount, setSwitchingAccount] = useState(false);
     useEffect(() => {
         const previous = document.title;
         document.title = t("dsh.title");
@@ -46,6 +48,16 @@ export function DshLogin() {
     function handleLogin() {
         rememberDesktopLoginReturnTo();
         location.assign(homeUrl);
+    }
+    async function handleSwitchAccount() {
+        if (switchingAccount) return;
+        setSwitchingAccount(true);
+        try {
+            await logoutApi();
+        } catch {
+            // The local session is cleared before the logout request; continue to the login page.
+        }
+        handleLogin();
     }
     async function handleCopy(value: string) {
         setCopyStatus("idle");
@@ -136,17 +148,26 @@ export function DshLogin() {
                         ) : (
                             <>
                                 {!completed && (
-                                    <p>
-                                        {t(
-                                            departmentName
-                                                ? "dsh.authorizeWithDepartment"
-                                                : "dsh.authorize_without_tenant",
-                                            {
-                                                name: user.user_name,
-                                                department: departmentName,
-                                            },
-                                        )}
-                                    </p>
+                                    <>
+                                        <p>
+                                            {t(
+                                                departmentName
+                                                    ? "dsh.authorizeWithDepartment"
+                                                    : "dsh.authorize_without_tenant",
+                                                {
+                                                    name: user.user_name,
+                                                    department: departmentName,
+                                                },
+                                            )}
+                                        </p>
+                                        <Button
+                                            variant="link"
+                                            onClick={handleSwitchAccount}
+                                            disabled={switchingAccount}
+                                        >
+                                            {t("dsh.switchAccount")}
+                                        </Button>
+                                    </>
                                 )}
                                 {flow.status === "idle" && (
                                     <div className="flex flex-wrap gap-2">

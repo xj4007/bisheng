@@ -13,7 +13,9 @@ vi.mock('@/controllers/request', () => ({ default: { get: vi.fn() } }))
 const identity = vi.hoisted(() => ({ user: null as null | {
     user_id: number; user_name: string; tenant_name?: string | null; leaf_tenant_name?: string | null;
 } }))
+const appConfig = vi.hoisted(() => ({ register: false } as { register: boolean; personalAccountEnabled?: boolean }))
 vi.mock('@/contexts/userContext', () => ({ userContext: createContext(identity) }))
+vi.mock('@/contexts/locationContext', () => ({ locationContext: createContext({ appConfig }) }))
 vi.mock('react-i18next', async () => {
     const { createInstance } = await import('i18next')
     const { default: messages } = await import('../../../public/locales/en-US/bs.json')
@@ -39,6 +41,8 @@ beforeEach(() => {
     assign.mockClear()
     vi.mocked(authorizeDsh).mockClear()
     identity.user = null
+    appConfig.register = false
+    delete appConfig.personalAccountEnabled
     const values = new Map<string, string>()
     vi.stubGlobal('localStorage', {
         getItem: (key: string) => values.get(key) ?? null,
@@ -89,6 +93,31 @@ describe('desktop HTTP login entry', () => {
         fireEvent.click(await screen.findByRole('button', { name: english.dsh.login }))
         expect(assign).toHaveBeenCalledWith('/')
         expect(consumeLoginReturnTo()).toBe(origin + '/desktop-login' + search)
+    })
+    it('offers the registration entry with the desktop return target while registration and personal accounts are enabled', async () => {
+        appConfig.register = true
+        appConfig.personalAccountEnabled = true
+        const search = '?auth_id=fixture-authorization'
+        vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login' + search, search, assign })
+        renderPage()
+        const link = await screen.findByRole('link', { name: english.login.noAccountRegister })
+        expect(link).toHaveAttribute('href', '/')
+        fireEvent.click(link)
+        expect(consumeLoginReturnTo()).toBe(origin + '/desktop-login' + search)
+    })
+    it.each([
+        { reason: 'the platform disables registration', register: false, personalAccountEnabled: true },
+        { reason: 'personal accounts are disabled', register: true, personalAccountEnabled: false },
+        { reason: 'the environment omits the personal-account flag', register: true, personalAccountEnabled: undefined },
+    ])('hides the registration entry when $reason', async ({ register, personalAccountEnabled }) => {
+        appConfig.register = register
+        if (personalAccountEnabled !== undefined) appConfig.personalAccountEnabled = personalAccountEnabled
+        const search = '?auth_id=fixture-authorization'
+        vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login' + search, search, assign })
+        renderPage()
+        await screen.findByRole('button', { name: english.dsh.login })
+        expect(screen.queryByRole('link', { name: english.login.noAccountRegister })).toBeNull()
+        expect(consumeLoginReturnTo()).toBeNull()
     })
     it('allows launching Desktop with the HTTP platform address', async () => {
         vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login', search: '', assign })

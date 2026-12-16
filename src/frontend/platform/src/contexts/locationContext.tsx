@@ -87,6 +87,9 @@ export function LocationProvider({ children }: { children: ReactNode }) {
           chatPrompt: !!res.application_usage_tips,
           noFace: !res.show_github_and_help,
           register: !!res.enable_registration,
+          // Personal-account deployments only: the desktop authorization page offers
+          // its registration entry when both this and `register` are on.
+          personalAccountEnabled: !!res.personal_account_enabled,
           uploadFileMaxSize: res.uploaded_files_maximum_size || 50,
           uploadMediaMaxSize: res.uploaded_media_maximum_size ?? 1024,
           enableMediaUpload: !!res.enable_media_upload,

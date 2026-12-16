@@ -4273,11 +4273,11 @@
     },
     "allSeats": "すべて",
     "reauthorize": "再許可",
-    "reauthorizeHelp": "{{name}} の企業シートを復元し、既存のモデル権限と割り当てを使用します。",
+    "reauthorizeHelp": "{{name}} のシートを復元し、既存のモデル権限と割り当てを使用します。",
     "reauthorizePending": "処理中",
     "reauthorizeFailed": "許可が完了していません。再試行してください。",
     "authorizationComplete": "認証が完了しました",
-    "authorizationCompleteHelp": "下のボタンから クライアント に戻り、企業モデルを利用できます。",
+    "authorizationCompleteHelp": "下のボタンから クライアント に戻り、プラットフォームモデルを利用できます。",
     "manualLoginFallback": "クライアント に戻れない場合は認証コードでログイン",
     "followDepartment": "部門に従う",
     "setIndividualQuota": "個別設定",
@@ -4826,7 +4826,7 @@
       "profile": "ユーザー名とプロフィール情報の読み取り",
       "email": "メールアドレスの読み取り",
       "offline_access": "ログイン状態の維持（リフレッシュトークン発行）",
-      "dsh": "エンタープライズデスクトップのモデル・ワークベンチ機能へのアクセス"
+      "dsh": "デスクトップのモデル・ワークベンチ機能へのアクセス"
     },
     "consent": {
       "eyebrow": "OAuth 2.0 認可確認",

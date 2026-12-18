@@ -12,6 +12,12 @@ it('uses a configured native protocol destination', () => {
   expect(url.protocol).toBe('dsh-desktop-test:');
   expect(url.searchParams.get('server')).toBe(window.location.origin);
 });
+it('carries the one-time authorization ticket back to the desktop app', () => {
+  const ticket = 'a'.repeat(43);
+  const url = new URL(dshLaunchUrl('dsh-desktop-test://login', ticket));
+  expect(url.searchParams.get('server')).toBe(window.location.origin);
+  expect(url.searchParams.get('identity_ticket')).toBe(ticket);
+});
 it.each(['javascript://alert', 'data://text', 'file://host/path', 'https://site.test', 'dsh-desktop://login?server=evil', 'dsh-desktop://login#evil', 'dsh-desktop://user:pass@login', '', null])('rejects unsafe or non-base launch URLs: %s', (value) => {
   expect(() => parseDshLaunchBase(value)).toThrow();
 });

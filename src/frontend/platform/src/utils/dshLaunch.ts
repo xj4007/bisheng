@@ -11,8 +11,9 @@ export function parseDshLaunchBase(value: unknown = DEFAULT_DSH_LAUNCH_URL): str
   return value;
 }
 
-export function dshLaunchUrl(base: string = DEFAULT_DSH_LAUNCH_URL): string {
+export function dshLaunchUrl(base: string = DEFAULT_DSH_LAUNCH_URL, identityTicket?: string): string {
   const url = new URL(parseDshLaunchBase(base));
   url.searchParams.set('server', window.location.origin);
+  if (identityTicket) url.searchParams.set('identity_ticket', identityTicket);
   return url.toString();
 }

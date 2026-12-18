@@ -181,7 +181,10 @@ export function DshLogin() {
                                     <p role="status">{flow.status !== "idle" && t(`dsh.auth_${flow.status}`)}</p>
                                 )}
                                 {flow.status === "issued" && (
-                                    <Button className="w-full" onClick={() => location.assign(dshLaunchUrl(config.launch_url))}>
+                                    <Button
+                                        className="w-full"
+                                        onClick={() => location.assign(dshLaunchUrl(config.launch_url, flow.authorization?.identity_ticket))}
+                                    >
                                         {t("dsh.returnDesktop")}
                                         <Outlined.ArrowRightUp aria-hidden className="h-4 w-4" />
                                     </Button>

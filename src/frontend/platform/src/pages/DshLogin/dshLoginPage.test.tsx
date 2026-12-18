@@ -228,7 +228,9 @@ describe('desktop authorization completion', () => {
         fireEvent.click(
             screen.getByRole('button', { name: english.dsh.returnDesktop }),
         )
-        expect(assign).toHaveBeenCalledWith('dsh-desktop://login?server=' + encodeURIComponent(origin))
+        expect(assign).toHaveBeenCalledWith(
+            'dsh-desktop://login?server=' + encodeURIComponent(origin) + '&identity_ticket=fixture-one-time-ticket',
+        )
         expect(authorizeDsh).toHaveBeenCalledTimes(1)
     })
 

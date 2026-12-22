@@ -2,6 +2,7 @@
   var SCRIPT_MARKER = "/assets/bisheng/brand-runtime.js";
   var RUNTIME_CONFIG_PATH = "/api/v1/brand/runtime-config";
   var ABSOLUTE_URL_PATTERN = /^(?:https?:|data:|blob:|\/\/)/i;
+  var BRAND_ASSET_CACHE_VERSION = "20261222";
 
   function mergeObject(base, next) {
     var result = {};
@@ -38,9 +39,14 @@
     return url.charAt(0) === "/" ? runtimeBaseUrl + url : runtimeBaseUrl + "/" + url;
   }
 
+  function withBrandAssetCacheVersion(url) {
+    if (!url || url.indexOf("/assets/bisheng/") === -1 || /[?&]v=/.test(url)) return url;
+    return url + (url.indexOf("?") === -1 ? "?" : "&") + "v=" + BRAND_ASSET_CACHE_VERSION;
+  }
+
   function normalizeAsset(asset) {
     if (asset && asset.url) {
-      asset.url = withRuntimeBaseUrl(asset.url);
+      asset.url = withBrandAssetCacheVersion(withRuntimeBaseUrl(asset.url));
     }
     return asset;
   }

@@ -14,6 +14,7 @@ from bisheng.common.errcode.user import PersonalAccountConfigError
 from bisheng.common.services.config_service import settings
 from bisheng.core.config.personal_account import PersonalAccountConf
 from bisheng.database.models.department import Department
+from bisheng.database.models.group import Group
 from bisheng.database.models.role import Role
 from bisheng.database.models.role_access import AccessType, RoleAccess
 from bisheng.database.models.tenant import Tenant
@@ -38,10 +39,16 @@ def personal_db(tmp_path, monkeypatch):
             Department.__table__,
             Role.__table__,
             RoleAccess.__table__,
+            Group.__table__,
             CreditRule.__table__,
             User.__table__,
         ],
     )
+    # The ORM table has a composite primary key with autoincrement, which SQLite cannot create.
+    from test.fixtures.table_definitions import TABLE_USERGROUP
+
+    with sync_engine.begin() as connection:
+        connection.exec_driver_sql(TABLE_USERGROUP)
     # The bootstrap super admin already exists, so registration is not the
     # first one and the personal-account path is reachable.
     with Session(sync_engine) as session:
@@ -74,6 +81,8 @@ async def seed_personal_account(
     with_rule=True,
     rule_enabled=True,
     role_menus=MINIMAL_MENUS,
+    with_group=True,
+    legacy_role_rule=False,
 ):
     async with AsyncSession(engine) as session:
         session.add(Tenant(id=5, tenant_code="personal", tenant_name="个人", status=tenant_status))
@@ -100,13 +109,23 @@ async def seed_personal_account(
                     for menu in role_menus
                 ]
             )
-        if with_role and with_rule:
+        if with_group:
+            session.add(
+                Group(
+                    id=30,
+                    group_name="personal-free",
+                    tenant_id=5,
+                    visibility="private",
+                    create_user=1,
+                )
+            )
+        if with_rule:
             session.add(
                 CreditRule(
                     id=1,
                     tenant_id=5,
-                    subject_type="ROLE",
-                    subject_id=20,
+                    subject_type="ROLE" if legacy_role_rule else "GROUP",
+                    subject_id=20 if legacy_role_rule else 30,
                     monthly_token_limit=100_000_000,
                     enabled=rule_enabled,
                     updated_by=1,
@@ -123,7 +142,7 @@ async def test_disabled_personal_account_keeps_original_registration(monkeypatch
 async def test_resolves_configured_personal_account(personal_db):
     await seed_personal_account(personal_db)
     context = await personal_account.resolve_personal_registration()
-    assert context == PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20)
+    assert context == PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20, group_id=30)
 
 
 async def test_first_registration_stays_on_default_tenant(personal_db):
@@ -178,6 +197,18 @@ async def test_missing_enabled_credit_rule_fails_closed(personal_db):
         await personal_account.resolve_personal_registration()
 
 
+async def test_missing_plan_group_fails_closed(personal_db):
+    await seed_personal_account(personal_db, with_group=False)
+    with pytest.raises(PersonalAccountConfigError, match="plan group 'personal-free' was not found"):
+        await personal_account.resolve_personal_registration()
+
+
+async def test_legacy_role_credit_rule_no_longer_satisfies_registration(personal_db):
+    await seed_personal_account(personal_db, legacy_role_rule=True)
+    with pytest.raises(PersonalAccountConfigError, match="no enabled monthly credit rule"):
+        await personal_account.resolve_personal_registration()
+
+
 async def test_plan_role_without_menu_permissions_fails_closed(personal_db):
     await seed_personal_account(personal_db, role_menus=())
     with pytest.raises(
@@ -197,7 +228,7 @@ async def test_plan_role_with_extra_menu_permissions_succeeds(personal_db):
     """Operators may grant more than the minimum; validation only checks coverage."""
     await seed_personal_account(personal_db, role_menus=(*MINIMAL_MENUS, "linsight_task_mode", "model"))
     context = await personal_account.resolve_personal_registration()
-    assert context == PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20)
+    assert context == PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20, group_id=30)
 
 
 async def test_personal_account_requires_multi_tenant(personal_db, monkeypatch):
@@ -246,12 +277,13 @@ async def test_registration_uses_personal_tenant_department_and_plan_role(monkey
     monkeypatch.setattr(
         personal_account,
         "resolve_personal_registration",
-        AsyncMock(return_value=PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20)),
+        AsyncMock(return_value=PersonalRegistrationContext(tenant_id=5, department_id=10, role_id=20, group_id=30)),
     )
 
-    async def persist(row, *, bootstrap, role_ids):
+    async def persist(row, *, bootstrap, role_ids, group_ids):
         assert bootstrap is True
         assert role_ids == [20]
+        assert group_ids == [30]
         row.user_id = 2
         return row
 

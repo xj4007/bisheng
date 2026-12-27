@@ -1,4 +1,4 @@
-"""personal_account.enabled=false keeps desktop usage/models markers off."""
+"""personal_account.enabled=false keeps desktop usage/models markers off or omitted."""
 
 from datetime import datetime
 from types import SimpleNamespace
@@ -58,4 +58,5 @@ async def test_disabled_personal_account_keeps_usage_and_models_unconfigured_fla
         )
         models = (await client.get("/api/v1/dsh/models", headers=headers)).json()
         assert models["data"] == []
-        assert models["models_unconfigured"] is False
+        # Switch off keeps the upstream /dsh/models payload byte-identical (no extra field).
+        assert "models_unconfigured" not in models

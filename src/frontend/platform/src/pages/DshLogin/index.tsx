@@ -8,7 +8,7 @@ import { useDshProfile } from "@/hooks/useDshProfile";
 import { logoutApi } from "@/controllers/API/user";
 import { copyText } from "@/utils";
 import { dshLaunchUrl } from "@/utils/dshLaunch";
-import { rememberDesktopLoginReturnTo } from "@/utils/loginReturnTo";
+import { getLoginUrl, rememberDesktopLoginReturnTo } from "@/utils/loginReturnTo";
 import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { callbackUrl, readAuthId, useDshAuthorization } from "./useDshAuthorization";
@@ -18,9 +18,9 @@ export function DshLogin() {
     const { user } = useContext(userContext);
     const { appConfig } = useContext(locationContext);
     const { config, failed } = useDshBrowserConfig();
-    const homeUrl = import.meta.env.BASE_URL;
     const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
     const [switchingAccount, setSwitchingAccount] = useState(false);
+    const homeUrl = import.meta.env.BASE_URL;
     useEffect(() => {
         const previous = document.title;
         document.title = t("dsh.title");
@@ -46,8 +46,7 @@ export function DshLogin() {
         };
     }, []);
     function handleLogin() {
-        rememberDesktopLoginReturnTo();
-        location.assign(homeUrl);
+        location.assign(getLoginUrl());
     }
     async function handleSwitchAccount() {
         if (switchingAccount) return;

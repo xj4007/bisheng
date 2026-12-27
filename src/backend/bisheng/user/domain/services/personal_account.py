@@ -1,4 +1,4 @@
-"""Personal-account tenant resolution and plan-role checks (二开)."""
+"""Personal-account tenant resolution, plan-role menus and plan groups (二开)."""
 
 import asyncio
 from dataclasses import dataclass
@@ -12,10 +12,13 @@ from bisheng.core.context.tenant import bypass_tenant_filter, tenant_execution_s
 from bisheng.core.database import get_async_db_session, get_sync_db_session
 from bisheng.database.constants import AdminRole
 from bisheng.database.models.department import Department
+from bisheng.database.models.group import Group
 from bisheng.database.models.role import Role
 from bisheng.database.models.role_access import AccessType, RoleAccess, WebMenuResource
 from bisheng.database.models.tenant import Tenant
+from bisheng.database.models.user_group import UserGroup
 from bisheng.dsh.domain.models.unified_policy import CreditRule, ModelVisibility
+from bisheng.user.domain.models.user_role import UserRole
 
 
 @dataclass(frozen=True)
@@ -23,13 +26,16 @@ class PersonalRegistrationContext:
     tenant_id: int
     department_id: int
     role_id: int
+    group_id: int
 
 
-# WEB_MENU keys every personal plan role must carry (计划 §3.1): without them a
+# WEB_MENU keys every personal plan role must carry: without them a
 # personal user lands on /workspace with an empty sidebar. LINSIGHT_TASK_MODE
 # (灵思任务模式) is intentionally not required — opening it for a plan tier is a
 # business decision, and the check is coverage-based so operators may grant it
-# on top. The PR-E bootstrap writes these as menu_ids via RoleService.
+# on top. Plan credit rules and model visibility live on the same-name GROUP
+# (upstream F030 retired ROLE policy subjects); scripts/personal_account_bootstrap.py
+# creates both the menu roles and the same-name plan groups.
 PERSONAL_PLAN_MINIMAL_MENUS: tuple[str, ...] = (
     WebMenuResource.WORKSTATION.value,
     WebMenuResource.HOME.value,
@@ -53,9 +59,9 @@ def personal_tenant_type(tenant_code: str | None) -> str:
 async def read_personal_plan_unconfigured(tenant_id: int) -> tuple[bool, bool]:
     """Return (quota_unconfigured, models_unconfigured) for a personal tenant.
 
-    A personal tenant has no effective allowance until an enabled credit rule
-    exists, and no visible models until a model visibility row exists. Other
-    tenants and disabled switches are never reported as unconfigured.
+    A personal tenant has no effective allowance until an enabled GROUP credit
+    rule exists, and no visible models until a model visibility row exists.
+    Other tenants and disabled switches are never reported as unconfigured.
     """
     if not settings.personal_account.enabled or not settings.credit_billing.enabled:
         return False, False
@@ -67,7 +73,11 @@ async def read_personal_plan_unconfigured(tenant_id: int) -> tuple[bool, bool]:
                     return False, False
                 has_rule = session.exec(
                     select(CreditRule.id)
-                    .where(CreditRule.tenant_id == int(tenant_id), CreditRule.enabled.is_(True))
+                    .where(
+                        CreditRule.tenant_id == int(tenant_id),
+                        CreditRule.subject_type == "GROUP",
+                        CreditRule.enabled.is_(True),
+                    )
                     .limit(1)
                 ).first()
                 has_visibility = session.exec(
@@ -211,21 +221,33 @@ async def resolve_personal_registration() -> PersonalRegistrationContext | None:
                         f"{', '.join(missing_menus)}"
                     )
                 )
+            group = (
+                await session.exec(
+                    select(Group).where(Group.tenant_id == tenant.id, Group.group_name == role.role_name)
+                )
+            ).first()
+            if group is None:
+                raise PersonalAccountConfigError(
+                    msg=(
+                        f"personal plan group {role.role_name!r} was not found in tenant {conf.tenant_code!r}; "
+                        "run scripts/personal_account_bootstrap.py to create plan groups"
+                    )
+                )
             rule = (
                 await session.exec(
                     select(CreditRule).where(
                         CreditRule.tenant_id == tenant.id,
-                        CreditRule.subject_type == "ROLE",
-                        CreditRule.subject_id == role.id,
+                        CreditRule.subject_type == "GROUP",
+                        CreditRule.subject_id == group.id,
                         CreditRule.enabled.is_(True),
                     )
                 )
             ).first()
             if rule is None:
                 raise PersonalAccountConfigError(
-                    msg=f"personal plan role {conf.default_plan_role_name!r} has no enabled monthly credit rule"
+                    msg=f"personal plan group {group.group_name!r} has no enabled monthly credit rule"
                 )
-    return PersonalRegistrationContext(int(tenant.id), int(department.id), int(role.id))
+    return PersonalRegistrationContext(int(tenant.id), int(department.id), int(role.id), int(group.id))
 
 
 async def is_first_registration() -> bool:
@@ -272,3 +294,197 @@ async def enforce_personal_plan_role(
         raise PersonalPlanRoleRequiredError(
             msg=f"Personal accounts must have exactly one personal plan role (found {len(selected)}: {found})"
         )
+
+
+async def sync_personal_plan_group_membership(
+    session, user_id: int, home_tenant_id: int, final_role_ids: set[int]
+) -> None:
+    """Keep exactly one non-admin UserGroup row in the selected plan's same-name group.
+
+    Runs inside the caller's role-binding transaction so role and group changes
+    commit or roll back together. Non-plan groups are never touched.
+    """
+    if AdminRole in final_role_ids or not final_role_ids:
+        return
+    if not await ais_personal_tenant(home_tenant_id, session):
+        return
+    conf = settings.personal_account
+    with bypass_tenant_filter():
+        roles = (
+            await session.exec(
+                select(Role).where(
+                    Role.id.in_(final_role_ids),
+                    Role.tenant_id == home_tenant_id,
+                    Role.role_type == "tenant",
+                    Role.department_id.is_(None),
+                    Role.role_name.in_(conf.plan_role_names),
+                )
+            )
+        ).all()
+        plan_names = sorted({role.role_name for role in roles})
+        if len(plan_names) != 1:
+            # enforce_personal_plan_role owns the uniqueness error message.
+            return
+        target_name = plan_names[0]
+        groups = (
+            await session.exec(
+                select(Group).where(Group.tenant_id == home_tenant_id, Group.group_name.in_(conf.plan_role_names))
+            )
+        ).all()
+        target_group = next((group for group in groups if group.group_name == target_name), None)
+        if target_group is None:
+            raise PersonalAccountConfigError(
+                msg=(
+                    f"personal plan group {target_name!r} was not found in tenant {home_tenant_id}; "
+                    "run scripts/personal_account_bootstrap.py to create plan groups"
+                )
+            )
+        group_ids = [int(group.id) for group in groups]
+        memberships = (
+            await session.exec(
+                select(UserGroup).where(
+                    UserGroup.user_id == user_id,
+                    UserGroup.group_id.in_(group_ids),
+                )
+            )
+        ).all()
+        target_id = int(target_group.id)
+        has_valid_membership = False
+        for row in memberships:
+            if int(row.group_id) == target_id and not row.is_group_admin and row.tenant_id == home_tenant_id:
+                has_valid_membership = True
+            else:
+                await session.delete(row)
+        if not has_valid_membership:
+            session.add(
+                UserGroup(
+                    user_id=user_id,
+                    group_id=target_id,
+                    is_group_admin=False,
+                    tenant_id=int(home_tenant_id),
+                )
+            )
+
+
+async def backfill_personal_plan_group_memberships(
+    tenant_id: int, *, batch_size: int = 500, apply: bool = False
+) -> dict:
+    """Reconcile existing personal users' plan GROUP memberships in batches (二开).
+
+    Dry run (apply=False) only counts; apply=True commits one page per transaction.
+    Per page cost is 3 fixed queries (page user_ids, their roles, their plan-group
+    rows), so SQL call count scales as O(users / batch_size), never O(users).
+    """
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    stats = {"applied": apply, "scanned": 0, "planned": 0, "changed": 0}
+    conf = settings.personal_account
+    if not settings.personal_account.enabled or not conf.plan_role_names:
+        return stats
+    plan_names = sorted(set(conf.plan_role_names))
+    with tenant_execution_scope(int(tenant_id)):
+        async with get_async_db_session() as session:
+            roles = (
+                await session.exec(
+                    select(Role.id, Role.role_name).where(
+                        Role.tenant_id == tenant_id,
+                        Role.role_type == "tenant",
+                        Role.department_id.is_(None),
+                        Role.role_name.in_(plan_names),
+                    )
+                )
+            ).all()
+            plan_name_by_role_id = {int(role_id): name for role_id, name in roles if role_id is not None}
+            groups = (
+                await session.exec(select(Group).where(Group.tenant_id == tenant_id, Group.group_name.in_(plan_names)))
+            ).all()
+            group_by_name = {g.group_name: g for g in groups if g.id is not None}
+            group_ids = sorted({int(g.id) for g in group_by_name.values()})
+            if not group_ids:
+                return stats
+
+            cursor = 0
+            while True:
+                page_ids = [
+                    int(uid)
+                    for uid in (
+                        await session.exec(
+                            select(UserRole.user_id)
+                            .where(UserRole.tenant_id == tenant_id, UserRole.user_id > cursor)
+                            .distinct()
+                            .order_by(UserRole.user_id)
+                            .limit(batch_size)
+                        )
+                    ).all()
+                    if uid is not None
+                ]
+                if not page_ids:
+                    break
+                cursor = page_ids[-1]
+                role_rows = (
+                    await session.exec(
+                        select(UserRole.user_id, UserRole.role_id).where(
+                            UserRole.tenant_id == tenant_id, UserRole.user_id.in_(page_ids)
+                        )
+                    )
+                ).all()
+                memberships = (
+                    await session.exec(
+                        select(UserGroup).where(
+                            UserGroup.tenant_id == tenant_id,
+                            UserGroup.user_id.in_(page_ids),
+                            UserGroup.group_id.in_(group_ids),
+                        )
+                    )
+                ).all()
+                role_ids_by_user: dict[int, set[int]] = {uid: set() for uid in page_ids}
+                for uid, rid in role_rows:
+                    if uid is not None and rid is not None:
+                        role_ids_by_user[int(uid)].add(int(rid))
+                rows_by_user: dict[int, list[UserGroup]] = {uid: [] for uid in page_ids}
+                for row in memberships:
+                    uid = int(row.user_id)
+                    if uid in rows_by_user:
+                        rows_by_user[uid].append(row)
+
+                batch_changed = 0
+                for uid in page_ids:
+                    rids = role_ids_by_user[uid]
+                    if AdminRole in rids:
+                        continue
+                    stats["scanned"] += 1
+                    target_names = {plan_name_by_role_id[rid] for rid in rids if rid in plan_name_by_role_id}
+                    if len(target_names) != 1:
+                        continue
+                    target_group = group_by_name.get(next(iter(target_names)))
+                    if target_group is None or target_group.id is None:
+                        continue
+                    target_id = int(target_group.id)
+                    has_valid = False
+                    has_stale = False
+                    for row in rows_by_user[uid]:
+                        if int(row.group_id) == target_id and not row.is_group_admin and row.tenant_id == tenant_id:
+                            has_valid = True
+                        else:
+                            has_stale = True
+                    if not (has_stale or not has_valid):
+                        continue
+                    stats["planned"] += 1
+                    if apply:
+                        batch_changed += 1
+                        for row in rows_by_user[uid]:
+                            if int(row.group_id) != target_id or row.is_group_admin or row.tenant_id != tenant_id:
+                                await session.delete(row)
+                        if not has_valid:
+                            session.add(
+                                UserGroup(
+                                    user_id=uid,
+                                    group_id=target_id,
+                                    is_group_admin=False,
+                                    tenant_id=int(tenant_id),
+                                )
+                            )
+                if apply:
+                    stats["changed"] += batch_changed
+                    await session.commit()
+    return stats

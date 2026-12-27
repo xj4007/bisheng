@@ -14,8 +14,9 @@ as configured and any gap is listed under ``unconfigured``.
 The script verifies ``multi_tenant.enabled`` and ``credit_billing.enabled``
 first, creates a child tenant through the normal department + mount service
 path (never the retired tenant-creation route), creates missing plan roles with
-the minimal desktop menu set, initializes missing role credit rules and model
-visibility rows, then prints the generated ``personal_account`` config snippet
+the minimal desktop menu set plus same-name plan groups, initializes missing
+GROUP credit rules and model visibility rows (upstream F030 retired ROLE policy
+subjects), then prints the generated ``personal_account`` config snippet
 plus every unconfigured item (missing role menus, disabled credit rules, models
 without visibility, models without valid pricing, requested models not visible
 in the tenant).
@@ -39,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from loguru import logger
 from pydantic import ValidationError
+from sqlmodel import select
 
 from bisheng.common.errcode.dsh import DshOperationConflictError
 from bisheng.common.errcode.role import RoleNameDuplicateError
@@ -47,17 +49,14 @@ from bisheng.core.context import close_app_context, initialize_app_context
 from bisheng.core.context.tenant import management_tenant_scope, set_current_tenant_id, tenant_execution_scope
 from bisheng.core.database import get_sync_db_session, sync_get_database_connection
 from bisheng.database.models.department import DepartmentDao
+from bisheng.database.models.group import Group
 from bisheng.database.models.role import RoleDao
 from bisheng.database.models.tenant import ROOT_TENANT_ID, TenantDao
 from bisheng.dsh.domain.schemas.unified_policy import CreditRuleInput
+from bisheng.user.domain.services.personal_account import PERSONAL_PLAN_MINIMAL_MENUS
 
 EXIT_PRECONDITION = 2
 EXIT_CONFLICT = 3
-
-# ponytail: no payment/order/wallet flow; plan credits and model scope are operator inputs.
-# ponytail: duplicate constant until PR-C lands; import PERSONAL_PLAN_MINIMAL_MENUS
-# from personal_account.py when both PRs are merged.
-PLAN_ROLE_MINIMAL_MENUS = ("workstation", "home", "apps", "subscription")
 
 
 class BootstrapError(Exception):
@@ -107,7 +106,7 @@ def _parse_visible_model_arg(value: str) -> tuple[int, tuple[str, ...] | None]:
         return model_id, None
     parts = [part.strip() for part in scope.split(",")]
     if not scope or any(not part for part in parts):
-        raise argparse.ArgumentTypeError("expected 'everyone' or a comma-separated list of roles")
+        raise argparse.ArgumentTypeError("expected 'everyone' or a comma-separated list of plan names")
     return model_id, tuple(dict.fromkeys(parts))
 
 
@@ -137,7 +136,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=_parse_plan_arg,
         required=True,
         metavar="ROLE=CREDITS",
-        help="Plan role and monthly credits; repeat for each plan",
+        help="Plan name and monthly credits; repeat for each plan (creates menu role + plan group)",
     )
     parser.add_argument(
         "--default-plan-role",
@@ -148,7 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         type=_parse_visible_model_arg,
         default=[],
-        metavar="MODEL_ID=everyone|ROLE[,ROLE]",
+        metavar="MODEL_ID=everyone|PLAN[,PLAN]",
         help="Create a missing ModelVisibility row for this model; repeatable",
     )
     parser.add_argument(
@@ -159,6 +158,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="ID",
         help="Root LLM provider ID shared with a newly mounted child; repeatable",
+    )
+    parser.add_argument(
+        "--backfill-members",
+        action="store_true",
+        help="Apply plan group membership reconciliation for existing personal users (default: dry-run count only)",
     )
     return parser
 
@@ -203,7 +207,7 @@ def _validate_args(parser: argparse.ArgumentParser, args) -> None:
             continue
         unknown = [name for name in scope_names if name not in role_names]
         if unknown:
-            parser.error(f"--visible-model {model_id} names roles not declared in --plan: {', '.join(unknown)}")
+            parser.error(f"--visible-model {model_id} names plans not declared in --plan: {', '.join(unknown)}")
 
 
 def validate_switches() -> None:
@@ -337,7 +341,7 @@ async def _ensure_plan_roles(tenant_id: int, role_names: list[str], operator) ->
                     role_name=role_name,
                     role_type="tenant",
                     department_id=None,
-                    menu_ids=list(PLAN_ROLE_MINIMAL_MENUS),
+                    menu_ids=list(PERSONAL_PLAN_MINIMAL_MENUS),
                 ),
                 role_actor,
             )
@@ -355,14 +359,54 @@ async def _ensure_plan_roles(tenant_id: int, role_names: list[str], operator) ->
                 )
             menu_rows = await RoleDefinitionRepository.menu(role)
             existing_menus = {row.third_id for row in menu_rows}
-            missing = [menu for menu in PLAN_ROLE_MINIMAL_MENUS if menu not in existing_menus]
+            missing = [menu for menu in PERSONAL_PLAN_MINIMAL_MENUS if menu not in existing_menus]
             rows[role_name] = {"id": role.id, "action": "exists", "missing_menus": missing}
             continue
         rows[role_name] = {"id": role.id, "action": "created", "missing_menus": []}
     return rows
 
 
-def _ensure_credit_rules(role_rows: dict[str, dict], plan_roles: list[tuple[str, str]], actor_id: int) -> list[dict]:
+def _ensure_plan_groups(tenant_id: int, plan_names: list[str], actor_id: int) -> dict[str, dict]:
+    """Ensure each plan has a same-name user group for GROUP policy subjects."""
+    from bisheng.core.context.tenant import bypass_tenant_filter
+
+    rows: dict[str, dict] = {}
+    with get_sync_db_session() as session:
+        with bypass_tenant_filter():
+            existing = {
+                group.group_name: group
+                for group in session.exec(select(Group).where(Group.tenant_id == tenant_id)).all()
+                if group.group_name in plan_names
+            }
+        for name in plan_names:
+            group = existing.get(name)
+            if group is not None:
+                rows[name] = {"id": group.id, "action": "exists"}
+                continue
+            group = Group(group_name=name, tenant_id=tenant_id, create_user=actor_id, update_user=actor_id)
+            try:
+                with session.begin_nested():
+                    session.add(group)
+                    session.flush()
+            except Exception as error:
+                from sqlalchemy.exc import IntegrityError
+
+                if not isinstance(error, IntegrityError):
+                    raise
+                with bypass_tenant_filter():
+                    group = session.exec(
+                        select(Group).where(Group.tenant_id == tenant_id, Group.group_name == name)
+                    ).first()
+                if group is None:
+                    raise BootstrapError(f"Plan group {name!r} conflicted and could not be reloaded", EXIT_CONFLICT)
+                rows[name] = {"id": group.id, "action": "exists"}
+                continue
+            rows[name] = {"id": group.id, "action": "created"}
+        session.commit()
+    return rows
+
+
+def _ensure_credit_rules(group_rows: dict[str, dict], plan_credits: list[tuple[str, str]], actor_id: int) -> list[dict]:
     from bisheng.dsh.domain.repositories.unified_policy import UnifiedPolicyRepository
     from bisheng.dsh.domain.schemas.unified_policy import PolicySubject
 
@@ -370,14 +414,14 @@ def _ensure_credit_rules(role_rows: dict[str, dict], plan_roles: list[tuple[str,
     with get_sync_db_session() as session:
         repository = UnifiedPolicyRepository(session)
         rules_by_subject = {(rule["subject_type"], rule["subject_id"]): rule for rule in repository.rules()}
-        for role_name, credits in plan_roles:
-            role_id = role_rows[role_name]["id"]
-            current = rules_by_subject.get(("ROLE", role_id))
+        for plan_name, credits in plan_credits:
+            group_id = group_rows[plan_name]["id"]
+            current = rules_by_subject.get(("GROUP", group_id))
             action = "exists"
             if current is None:
                 try:
                     saved = repository.save_rule(
-                        PolicySubject(kind="ROLE", id=role_id),
+                        PolicySubject(kind="GROUP", id=group_id),
                         actor_id,
                         CreditRuleInput(version=0, monthly_credits=credits),
                     )
@@ -387,12 +431,12 @@ def _ensure_credit_rules(role_rows: dict[str, dict], plan_roles: list[tuple[str,
                 except DshOperationConflictError:
                     session.rollback()
                     rules_by_subject = {(rule["subject_type"], rule["subject_id"]): rule for rule in repository.rules()}
-                    current = rules_by_subject.get(("ROLE", role_id))
+                    current = rules_by_subject.get(("GROUP", group_id))
                     action = "exists"
             results.append(
                 {
-                    "role_name": role_name,
-                    "role_id": role_id,
+                    "group_name": plan_name,
+                    "group_id": group_id,
                     "action": action,
                     "requested_credits": credits,
                     "monthly_credits": current["monthly_credits"] if current else None,
@@ -403,7 +447,7 @@ def _ensure_credit_rules(role_rows: dict[str, dict], plan_roles: list[tuple[str,
 
 
 def _ensure_visibility_rows(
-    role_rows: dict[str, dict],
+    group_rows: dict[str, dict],
     visible_models: list[tuple[int, tuple[str, ...] | None]],
     actor_id: int,
 ) -> list[dict]:
@@ -413,15 +457,15 @@ def _ensure_visibility_rows(
     results = []
     with get_sync_db_session() as session:
         repository = UnifiedPolicyRepository(session)
-        for model_id, role_names in visible_models:
+        for model_id, plan_names in visible_models:
             current = repository.visibility(model_id)
-            requested = "everyone" if role_names is None else list(role_names)
+            requested = "everyone" if plan_names is None else list(plan_names)
             action = "exists"
             if current["version"] == 0:
                 value = ModelVisibilityInput(
                     version=0,
-                    everyone=role_names is None,
-                    subjects=[PolicySubject(kind="ROLE", id=role_rows[name]["id"]) for name in (role_names or ())],
+                    everyone=plan_names is None,
+                    subjects=[PolicySubject(kind="GROUP", id=group_rows[name]["id"]) for name in (plan_names or ())],
                 )
                 try:
                     current = repository.save_visibility(model_id, actor_id, value)
@@ -521,7 +565,8 @@ async def bootstrap(args, operator) -> dict:
 
     with tenant_execution_scope(tenant.id):
         role_rows = await _ensure_plan_roles(tenant.id, role_names, operator)
-        credit_rows = _ensure_credit_rules(role_rows, plan_roles, operator.user_id)
+        group_rows = _ensure_plan_groups(tenant.id, role_names, operator.user_id)
+        credit_rows = _ensure_credit_rules(group_rows, plan_roles, operator.user_id)
         models_before = await _visible_chat_models()
         known_model_ids = {model.id for model in models_before}
         requested_visibility = [
@@ -530,8 +575,19 @@ async def bootstrap(args, operator) -> dict:
         unknown_requested_ids = [
             model_id for model_id, _scope_names in args.visible_model if model_id not in known_model_ids
         ]
-        visibility_rows = _ensure_visibility_rows(role_rows, requested_visibility, operator.user_id)
+        visibility_rows = _ensure_visibility_rows(group_rows, requested_visibility, operator.user_id)
         model_state = await _collect_model_state(tenant.id, await _visible_chat_models())
+
+    from bisheng.user.domain.services.personal_account import backfill_personal_plan_group_memberships
+
+    backfill_stats = await backfill_personal_plan_group_memberships(
+        tenant.id, batch_size=500, apply=bool(getattr(args, "backfill_members", False))
+    )
+    if backfill_stats["planned"] > 0 and not backfill_stats["applied"]:
+        notes.append(
+            f"{backfill_stats['planned']} existing personal users need plan group membership reconciliation; "
+            "re-run with --backfill-members to apply."
+        )
 
     unconfigured = {
         "role_menu_missing": [
@@ -540,7 +596,7 @@ async def bootstrap(args, operator) -> dict:
             if row["missing_menus"]
         ],
         "credit_rule_disabled": [
-            {"role_name": row["role_name"], "role_id": row["role_id"], "monthly_credits": row["monthly_credits"]}
+            {"group_name": row["group_name"], "group_id": row["group_id"], "monthly_credits": row["monthly_credits"]}
             for row in credit_rows
             if not row["enabled"]
         ],
@@ -568,7 +624,9 @@ async def bootstrap(args, operator) -> dict:
             {"role_name": name, "id": row["id"], "action": row["action"], "missing_menus": row["missing_menus"]}
             for name, row in role_rows.items()
         ],
+        "groups": [{"group_name": name, "id": row["id"], "action": row["action"]} for name, row in group_rows.items()],
         "credits": credit_rows,
+        "membership_backfill": backfill_stats,
         "visibility": visibility_rows,
         "models": model_state["models"],
         "unconfigured": unconfigured,

@@ -142,5 +142,81 @@ async def test_ensure_plan_roles_keeps_existing_role_and_creates_missing_one(mon
     assert rows["personal-free"] == {"id": 71, "action": "exists", "missing_menus": ["subscription"]}
     assert rows["personal-pro"] == {"id": 72, "action": "created", "missing_menus": []}
     assert create.await_count == 2
-    assert list(create.await_args_list[0].args[0].menu_ids) == list(script.PLAN_ROLE_MINIMAL_MENUS)
+    assert list(create.await_args_list[0].args[0].menu_ids) == list(script.PERSONAL_PLAN_MINIMAL_MENUS)
     assert create.await_args_list[0].args[1].tenant_id == 3
+
+
+def test_ensure_plan_groups_keeps_existing_and_creates_missing(monkeypatch):
+    from contextlib import contextmanager
+
+    from bisheng.core.context.tenant import bypass_tenant_filter
+
+    class _FakeSession:
+        def __init__(self):
+            self.added = []
+
+        def exec(self, stmt):
+            with bypass_tenant_filter():
+                return SimpleNamespace(all=lambda: [SimpleNamespace(id=11, group_name="personal-free")])
+
+        def begin_nested(self):
+            from contextlib import nullcontext
+
+            return nullcontext()
+
+        def add(self, row):
+            self.added.append(row)
+            row.id = 12
+
+        def flush(self):
+            pass
+
+        def commit(self):
+            pass
+
+    fake = _FakeSession()
+
+    @contextmanager
+    def _session():
+        yield fake
+
+    monkeypatch.setattr(script, "get_sync_db_session", _session)
+    rows = script._ensure_plan_groups(3, ["personal-free", "personal-pro"], 1)
+    assert rows == {"personal-free": {"id": 11, "action": "exists"}, "personal-pro": {"id": 12, "action": "created"}}
+    assert len(fake.added) == 1
+    assert fake.added[0].tenant_id == 3 and fake.added[0].group_name == "personal-pro"
+
+
+def test_ensure_credit_and_visibility_use_group_subjects(monkeypatch):
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+
+    from bisheng.dsh.domain.repositories.unified_policy import UnifiedPolicyRepository
+
+    repo = MagicMock()
+    repo.rules.return_value = []
+    repo.save_rule.return_value = {"monthly_credits": "500", "enabled": True}
+    repo.visibility.return_value = {"version": 0, "everyone": False, "subjects": []}
+    repo.save_visibility.return_value = {"everyone": False, "subjects": [{"kind": "GROUP", "id": 21}]}
+    monkeypatch.setattr(UnifiedPolicyRepository, "__init__", lambda self, session: None)
+    monkeypatch.setattr(UnifiedPolicyRepository, "rules", repo.rules)
+    monkeypatch.setattr(UnifiedPolicyRepository, "save_rule", lambda self, *a, **k: repo.save_rule(*a, **k))
+    monkeypatch.setattr(UnifiedPolicyRepository, "visibility", repo.visibility)
+    monkeypatch.setattr(UnifiedPolicyRepository, "save_visibility", lambda self, *a, **k: repo.save_visibility(*a, **k))
+
+    @contextmanager
+    def _session():
+        yield MagicMock()
+
+    monkeypatch.setattr(script, "get_sync_db_session", _session)
+    group_rows = {"personal-pro": {"id": 21, "action": "created"}}
+
+    credits = script._ensure_credit_rules(group_rows, [("personal-pro", "500")], 1)
+    assert credits[0]["group_id"] == 21 and credits[0]["enabled"] is True
+    subject = repo.save_rule.call_args.args[0]
+    assert subject.kind == "GROUP" and subject.id == 21
+
+    vis = script._ensure_visibility_rows(group_rows, [(8, ("personal-pro",))], 1)
+    assert vis[0]["subjects"] == [{"kind": "GROUP", "id": 21}]
+    value = repo.save_visibility.call_args.args[2]
+    assert [s.kind for s in value.subjects] == ["GROUP"] and value.subjects[0].id == 21

@@ -61,6 +61,7 @@ export const CustomHandle = ({ id = '', node, isLeft = false, className = '' }) 
                 id={id || "left_handle"}
                 type="target"
                 position={Position.Left}
+                data-testid="flow-handle-target"
                 className='bisheng-flow-handle group'
                 onClick={(e) => {
                     posRef.current = { x: e.clientX, y: e.clientY }
@@ -89,6 +90,7 @@ export const CustomHandle = ({ id = '', node, isLeft = false, className = '' }) 
             id={id || "right_handle"}
             type="source"
             position={Position.Right}
+            data-testid="flow-handle-source"
             className='bisheng-flow-handle group'
             onClick={(e) => {
                 posRef.current = { x: e.clientX, y: e.clientY }
@@ -242,6 +244,7 @@ function CustomNode({ data: node, selected, isConnectable }: { data: WorkflowNod
         <div
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            data-testid={`flow-node-${node.type}`}
             className={`${selected ? 'border-primary' : 'border-transparent'} border rounded-[25px]`}>
             {/* head bars */}
             <NodeToolbar isVisible align="end" className={`${isVisible ? '' : 'hidden'}`} >

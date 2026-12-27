@@ -282,21 +282,17 @@ async def test_foreign_affiliation_form_cannot_apply_a_context_role(directory_db
     from bisheng.department.domain.schemas.department_schema import DepartmentMemberEditApply
     from bisheng.permission import application as permission_application
 
-    # No permission runtime is registered here, and the member-edit guard asks the
-    # authority with force_refresh: an unknown answer fails closed before the form
-    # loads. Supply the production answer for a plain user instead.
-    monkeypatch.setattr(
-        permission_application,
-        "get_permission_relation_api",
-        AsyncMock(return_value=SimpleNamespace(check=AsyncMock(return_value=False))),
-    )
-
     with bypass_tenant_filter():
         async with directory_db.sessions() as session:
             await session.exec(delete(UserRole).where(UserRole.role_id == 1))
             await session.commit()
     monkeypatch.setattr(UserGroupDao, "aget_user_group", AsyncMock(return_value=[]))
     monkeypatch.setattr(UserGroupDao, "aget_user_admin_group", AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        permission_application,
+        "get_permission_relation_api",
+        AsyncMock(return_value=SimpleNamespace(check=AsyncMock(return_value=False))),
+    )
     monkeypatch.setattr(service.DepartmentService, "_manageable_group_options", AsyncMock(return_value=[]))
     token = selected(3)
     try:

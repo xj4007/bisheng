@@ -9,7 +9,17 @@
 | 文件 | 内容 |
 |---|---|
 | `01-brand-rebrand.md` | 品牌替换：BISHENG / 毕昇 → 三云Buddy |
-| `02-...` | 下一个二开功能 |
+| `02-personal-plan-roles.md` | 个人账号套餐角色（服务端） |
+| `03-management-directory-scope-test-fix.md` | 成员编辑表单测试在无权限运行时环境下失败（服务端） |
+| `04-personal-account-plan-role-menu.md` | 个人账号套餐角色最小菜单集（服务端） |
+| `05-personal-account-bootstrap.md` | 个人账号幂等初始化脚本与运营清单（服务端） |
+| `06-desktop-login-register-link.md` | 桌面端授权页注册入口、个人账号注册开关与授权文案去「企业」 |
+| `07-personal-account-unconfigured-hint.md` | 个人账号套餐未配置提示（PR-D 服务端） |
+| `08-personal-account-login-ux.md` | 个人账号：授权页切换账号（平台端） |
+| `09-personal-account-login-return-ticket.md` | 个人账号：授权成功页回传一次性登录票据 |
+| `10-brand-asset-cache-bust.md` | 品牌资产缓存版本（login-logo-small 换图后旧缓存不更新） |
+| `11-personal-plan-groups.md` | 个人账号套餐适配上游 F030：菜单角色 + 同名套餐用户组（GROUP 额度与模型可见性） |
+| `12-upstream-main-merge-adapt.md` | 合并上游 main：个人套餐用户组、未配置提示与 16149 文案适配（服务端） |
 
 ## 什么时候写
 

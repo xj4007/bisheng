@@ -7,9 +7,9 @@ class PersonalAccountConf(BaseModel):
     """Personal registration layered on the existing tenant and role policy.
 
     Disabled by default so standard deployments keep the original registration
-    path. When enabled, the personal tenant, department, plan roles and credit
-    rules must already exist; registration fails closed instead of creating or
-    falling back to the default tenant.
+    path. When enabled, the personal tenant, department, plan roles (menus),
+    same-name plan groups and GROUP credit rules must already exist; registration
+    fails closed instead of creating or falling back to the default tenant.
     """
 
     model_config = ConfigDict(extra="forbid")

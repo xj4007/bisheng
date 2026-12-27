@@ -5,7 +5,9 @@ from sqlmodel import Session, select
 
 from bisheng.common.errcode.dsh import DshInvalidRequestError, DshOperationConflictError
 from bisheng.core.context.tenant import bypass_tenant_filter, strict_tenant_filter
+from bisheng.database.models.group import Group
 from bisheng.database.models.tenant import UserTenant
+from bisheng.database.models.user_group import UserGroup
 from bisheng.dsh.domain.models.unified_policy import (
     CreditRule,
     ModelVisibility,
@@ -36,8 +38,14 @@ class UnifiedPolicyRepository:
         return is_personal_tenant(require_tenant(), self.session)
 
     def _validate_subject(self, subject: PolicySubject):
-        if subject.kind in {"DEPARTMENT", "ROLE"}:
+        if subject.kind == "DEPARTMENT":
             self.memberships._validate_subject(subject.kind, subject.id)
+            return
+        if subject.kind == "GROUP":
+            with strict_tenant_filter():
+                group = self.session.exec(select(Group.id).where(Group.id == subject.id)).first()
+            if group is None:
+                raise DshInvalidRequestError()
             return
         with strict_tenant_filter():
             member = self.session.exec(
@@ -48,12 +56,23 @@ class UnifiedPolicyRepository:
         if member is None:
             raise DshInvalidRequestError()
 
+    def _group_ids(self, user_id: int) -> set[int]:
+        """Groups the user is an ordinary member of; group admins are not members (F030)."""
+        with strict_tenant_filter():
+            rows = self.session.exec(
+                select(UserGroup.group_id)
+                .join(Group, Group.id == UserGroup.group_id)
+                .where(UserGroup.user_id == user_id, UserGroup.is_group_admin == 0)
+            ).all()
+        return set(rows)
+
     @staticmethod
     def visibility_payload(row: ModelVisibility | None, *, default_everyone: bool = False) -> dict:
         return {
             "version": row.version if row else 0,
             "everyone": row.everyone if row else default_everyone,
-            "subjects": row.subjects if row else [],
+            # F030: legacy ROLE grants are void; dropping them here keeps strict parsing working.
+            "subjects": [item for item in row.subjects if item.get("kind") != "ROLE"] if row else [],
         }
 
     @staticmethod
@@ -89,7 +108,11 @@ class UnifiedPolicyRepository:
     def rules(self) -> list[dict]:
         require_tenant()
         with strict_tenant_filter():
-            rows = self.session.exec(select(CreditRule).order_by(CreditRule.subject_type, CreditRule.subject_id)).all()
+            rows = self.session.exec(
+                select(CreditRule)
+                .where(CreditRule.subject_type != "ROLE")
+                .order_by(CreditRule.subject_type, CreditRule.subject_id)
+            ).all()
         inventory = self.subject_options()
         names = {(item["kind"], item["id"]): item["name"] for item in inventory}
         from bisheng.user.domain.models.user import User
@@ -103,9 +126,11 @@ class UnifiedPolicyRepository:
 
     def subject_options(self) -> list[dict]:
         departments = self.memberships._ordered_department_tree(self.memberships._departments())
+        with strict_tenant_filter():
+            groups = self.session.exec(select(Group).order_by(Group.id)).all()
         return [
             {"kind": "DEPARTMENT", "id": row.id, "name": row.name, "depth": depth} for row, depth in departments
-        ] + [{"kind": "ROLE", "id": row.id, "name": row.role_name, "depth": 0} for row in self.memberships._roles()]
+        ] + [{"kind": "GROUP", "id": row.id, "name": row.group_name, "depth": 0} for row in groups]
 
     def _audit(self, actor: int, resource: str, before: dict | None, after: dict):
         self.session.add(
@@ -157,13 +182,15 @@ class UnifiedPolicyRepository:
     def save_rule(self, subject: PolicySubject, actor: int, value: CreditRuleValue) -> dict:
         tenant = require_tenant()
         self.memberships._lock_tenant()
-        self._validate_subject(subject)
         with strict_tenant_filter():
             row = self.session.exec(
                 select(CreditRule)
                 .where(CreditRule.subject_type == subject.kind, CreditRule.subject_id == subject.id)
                 .with_for_update()
             ).one_or_none()
+        # Disabling an existing allowance must work even after its subject is gone (AC-29).
+        if row is None or value.enabled:
+            self._validate_subject(subject)
         if value.version != (row.version if row else 0):
             raise DshOperationConflictError()
         before = self.rule_payload(row) if row else None
@@ -189,7 +216,7 @@ class UnifiedPolicyRepository:
         require_tenant()
         personal = self._is_personal_tenant()
         departments = self.memberships._department_ancestor_ids(user_id, [])
-        roles = self.memberships._role_ids(user_id)
+        groups = self._group_ids(user_id)
         with strict_tenant_filter():
             rules = [
                 row.model_dump()
@@ -207,7 +234,7 @@ class UnifiedPolicyRepository:
         return effective_token_limit(
             user_id=user_id,
             departments=departments,
-            roles=roles,
+            groups=groups,
             rules=rules,
             default_limit=0 if personal else UNLIMITED_TOKEN_LIMIT,
         )
@@ -232,10 +259,10 @@ class UnifiedPolicyRepository:
             }
         restricted = [row for row in rows.values() if not row.everyone]
         departments: set[int] = set()
-        roles: set[int] = set()
+        groups: set[int] = set()
         if restricted:
             departments = set(self.memberships._department_ancestor_ids(user_id, self.memberships._departments()))
-            roles = set(self.memberships._role_ids(user_id))
+            groups = self._group_ids(user_id)
         visible = set()
         for model_id in model_ids:
             row = rows.get(model_id)
@@ -243,7 +270,7 @@ class UnifiedPolicyRepository:
                 if not personal:
                     visible.add(model_id)
             elif ModelVisibilityInput(**self.visibility_payload(row)).permits(
-                user_id=user_id, departments=departments, roles=roles
+                user_id=user_id, departments=departments, groups=groups
             ):
                 visible.add(model_id)
         return visible
@@ -254,7 +281,7 @@ class UnifiedPolicyRepository:
         if lock:
             self.memberships._lock_tenant()
         departments = self.memberships._department_ancestor_ids(user_id, [])
-        roles = self.memberships._role_ids(user_id)
+        groups = self._group_ids(user_id)
         with strict_tenant_filter():
             models = self.session.exec(select(ModelVisibility)).all()
             rules = self.session.exec(select(CreditRule)).all()
@@ -265,7 +292,7 @@ class UnifiedPolicyRepository:
         limit = effective_token_limit(
             user_id=user_id,
             departments=departments,
-            roles=roles,
+            groups=groups,
             rules=[row.model_dump() for row in rules],
             default_limit=0 if personal else UNLIMITED_TOKEN_LIMIT,
         )
@@ -282,7 +309,7 @@ class UnifiedPolicyRepository:
             )
             for row in models
             if ModelVisibilityInput(**self.visibility_payload(row)).permits(
-                user_id=user_id, departments=departments, roles=roles
+                user_id=user_id, departments=departments, groups=groups
             )
         ]
         if model_ids and not personal:
@@ -303,7 +330,12 @@ class UnifiedPolicyRepository:
                         )
                     )
         return DshPolicySnapshot(
-            tenant_id=tenant, user_id=user_id, rows=rows, shared_token_limit=limit, ledger_epoch=epoch
+            tenant_id=tenant,
+            user_id=user_id,
+            rows=rows,
+            shared_token_limit=limit,
+            ledger_epoch=epoch,
+            quota_receipt_head=ledger.quota_receipt_head if ledger else 0,
         )
 
     def ledger_policy(self, user_id: int, *, lock: bool = False) -> DshPolicySnapshot:
@@ -321,6 +353,7 @@ class UnifiedPolicyRepository:
             rows=[],
             shared_token_limit=0,
             ledger_epoch=ledger.quota_epoch if ledger else 1,
+            quota_receipt_head=ledger.quota_receipt_head if ledger else 0,
         )
 
     def accounting_policy(self, user_id: int, *, lock: bool = False) -> DshPolicySnapshot:

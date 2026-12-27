@@ -15,7 +15,7 @@
 | `bisheng/dsh/domain/schemas/identity.py` | `IdentityRecord` 新增可选 `tenant_code`（保持既有位置参数构造兼容）。 |
 | `bisheng/dsh/domain/repositories/identities.py` | 两处 `IdentityRecord` 构造从 `Tenant` 读取 `tenant_code`（`getattr` 兼容测试桩）。 |
 | `bisheng/dsh/domain/services/identity.py` | `_check_current_identity` 用 `personal_tenant_type(record.tenant_code)` 填充 `DshTenantDisplay.tenant_type`；`/api/v1/dsh/profile` 与 `/api/v1/dsh/token` 的 tenant 对象自动带出该字段。 |
-| `bisheng/dsh/api/endpoints/models.py` | `/api/v1/dsh/models` 结果顶层新增 `models_unconfigured: bool`（个人租户且无 `ModelVisibility` 行且模型列表为空）；`/api/v1/dsh/usage` 各返回分支新增 `quota_unconfigured: bool` 与 `models_unconfigured: bool`。既有 `source`/`quota_state` 值域保持不变。 |
+| `bisheng/dsh/api/endpoints/models.py` | 当 `personal_account.enabled=true` 时，`/api/v1/dsh/models` 结果顶层新增 `models_unconfigured: bool`（个人租户且无 `ModelVisibility` 行且模型列表为空；查询异常不附加字段）；开关关闭时不加该字段以保持上游响应结构完全一致。`/api/v1/dsh/usage` 各返回分支新增 `quota_unconfigured: bool` 与 `models_unconfigured: bool`。既有 `source`/`quota_state` 值域保持不变。 |
 | `bisheng/dsh/domain/services/self_service.py` | `/api/v1/dsh/me/profile` 新增 `tenant_type`、`quota_unconfigured`、`models_unconfigured`；`/api/v1/dsh/me/usage` 新增 `quota_unconfigured`、`models_unconfigured`。 |
 
 ### 前端 platform（`src/frontend/platform/`）
@@ -33,7 +33,7 @@
 | --- | --- |
 | `test/dsh/test_models_api.py` | 新增 `test_usage_distinguishes_unconfigured_personal_plan_from_exhausted`（同为 `exhausted` 时用附加布尔区分套餐未配置与真实用尽）与 `test_models_reports_missing_visibility_only_for_empty_list`。 |
 | `test/dsh/test_self_service.py` | 新增 `/dsh/me/usage` 未配置标记与 `/dsh/me/profile` 个人身份/未配置字段测试。 |
-| `test/dsh/test_personal_plan_switch_off.py` | 新增开关关闭专项用例（不依赖 `DSH_TEST_DATABASE_URL`/Redis）：`personal_account.enabled=false` 时 `personal_tenant_type("personal")` 为 `"standard"`、`read_personal_plan_unconfigured` 直接返回 `(False, False)` 且不查库、`/dsh/usage` 与 `/dsh/models` 的未配置标记不置真。 |
+| `test/dsh/test_personal_plan_switch_off.py` | 新增开关关闭专项用例（不依赖 `DSH_TEST_DATABASE_URL`/Redis）：`personal_account.enabled=false` 时 `personal_tenant_type("personal")` 为 `"standard"`、`read_personal_plan_unconfigured` 直接返回 `(False, False)` 且不查库、`/dsh/usage` 的未配置标记不置真、`/dsh/models` 不附加 `models_unconfigured` 字段（上游合并后为与 `test_default_model.py` 精确字典断言兼容而收敛）。 |
 | `test/dsh/test_identity.py` | 更新 `/dsh/profile` 的 tenant 精确断言；新增个人租户类型测试（开关开启才标 `personal`）。 |
 | `test/dsh/test_profile_avatar.py`、`test/dsh/test_platform_ticket_exchange.py` | 同步 tenant 对象的精确断言（新增 `tenant_type: "standard"`）。 |
 

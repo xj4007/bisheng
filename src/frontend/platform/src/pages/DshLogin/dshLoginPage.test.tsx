@@ -4,11 +4,12 @@ import { createContext } from 'react'
 import english from '../../../public/locales/en-US/bs.json'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DshLogin } from './index'
-import { consumeLoginReturnTo } from '@/utils/loginReturnTo'
+
 import { getDshBrowserConfig } from '@/controllers/API/dshSettings'
 import { logoutApi } from '@/controllers/API/user'
 import request from '@/controllers/request'
 import { authorizeDsh, denyDsh } from '@/controllers/API/dsh'
+import { ApiError, readLoginReturn } from '@bisheng/api-client'
 vi.mock('@/controllers/request', () => ({ default: { get: vi.fn() } }))
 vi.mock('@/controllers/API/user', () => ({ logoutApi: vi.fn().mockResolvedValue(undefined) }))
 
@@ -41,6 +42,7 @@ beforeEach(() => {
     vi.mocked(getDshBrowserConfig).mockResolvedValue({ management_enabled: true, enabled: true, download_url: null, launch_url: 'dsh-desktop://login' })
     vi.mocked(request.get).mockResolvedValue({ department_name: null })
     vi.mocked(logoutApi).mockClear()
+    sessionStorage.clear()
     assign.mockClear()
     vi.mocked(authorizeDsh).mockClear()
     identity.user = null
@@ -70,8 +72,7 @@ describe('desktop HTTP login entry', () => {
         expect(screen.queryByText(english.dsh.unavailable)).toBeNull()
         expect(screen.queryByRole('button', { name: english.dsh.authorize })).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: english.dsh.login }))
-        expect(assign).toHaveBeenCalledWith('/')
-        expect(consumeLoginReturnTo()).toBe(target)
+        expect(new URL(assign.mock.calls[0][0]).searchParams.get('return_to')).toBe(target)
         expect(authorizeDsh).not.toHaveBeenCalled()
     })
 
@@ -94,8 +95,7 @@ describe('desktop HTTP login entry', () => {
         vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login' + search, search, assign })
         renderPage()
         fireEvent.click(await screen.findByRole('button', { name: english.dsh.login }))
-        expect(assign).toHaveBeenCalledWith('/')
-        expect(consumeLoginReturnTo()).toBe(origin + '/desktop-login' + search)
+        expect(new URL(assign.mock.calls[0][0]).searchParams.get('return_to')).toBe(origin + '/desktop-login' + search)
     })
     it('offers the registration entry with the desktop return target while registration and personal accounts are enabled', async () => {
         appConfig.register = true
@@ -106,7 +106,7 @@ describe('desktop HTTP login entry', () => {
         const link = await screen.findByRole('link', { name: english.login.noAccountRegister })
         expect(link).toHaveAttribute('href', '/')
         fireEvent.click(link)
-        expect(consumeLoginReturnTo()).toBe(origin + '/desktop-login' + search)
+        expect(readLoginReturn()).toBe(origin + '/desktop-login' + search)
     })
     it.each([
         { reason: 'the platform disables registration', register: false, personalAccountEnabled: true },
@@ -120,7 +120,7 @@ describe('desktop HTTP login entry', () => {
         renderPage()
         await screen.findByRole('button', { name: english.dsh.login })
         expect(screen.queryByRole('link', { name: english.login.noAccountRegister })).toBeNull()
-        expect(consumeLoginReturnTo()).toBeNull()
+        expect(readLoginReturn()).toBeNull()
     })
     it('allows launching Desktop with the HTTP platform address', async () => {
         vi.stubGlobal('location', { origin, pathname: '/desktop-login', href: origin + '/desktop-login', search: '', assign })
@@ -157,8 +157,8 @@ describe('desktop consent identity', () => {
         renderPage()
         fireEvent.click(await screen.findByRole('button', { name: english.dsh.switchAccount }))
         await waitFor(() => expect(logoutApi).toHaveBeenCalledTimes(1))
-        expect(assign).toHaveBeenCalledWith('/')
-        expect(consumeLoginReturnTo()).toBe(origin + '/desktop-login?auth_id=fixture')
+        expect(new URL(assign.mock.calls[0][0]).searchParams.get('return_to')).toBe(origin + '/desktop-login?auth_id=fixture')
+        expect(readLoginReturn()).toBe(origin + '/desktop-login?auth_id=fixture')
     })
 })
 
@@ -331,5 +331,24 @@ describe('desktop copy actions', () => {
         fireEvent.click(await renderIssuedTicket())
         expect(await screen.findByRole('alert')).toHaveTextContent(english.dsh.copyFailed)
         expect(screen.queryByText(english.dsh.copied)).toBeNull()
+    })
+})
+
+
+describe('expired desktop authorization links', () => {
+    it.each(['approve', 'deny'] as const)('shows a new-link instruction after an expired %s response', async decision => {
+        identity.user = { user_id: 1, user_name: 'dshadmin' }
+        vi.stubGlobal('location', { origin, pathname: '/desktop-login', search: '?auth_id=expired-fixture', assign })
+        vi.mocked(decision === 'approve' ? authorizeDsh : denyDsh).mockRejectedValueOnce(new ApiError(
+            { response: { status: 400, data: { error: { message: 'Authorization expired', code: 'authorization_expired' } } } },
+            { message: 'Request failed' },
+        ))
+        renderPage()
+        fireEvent.click(await screen.findByRole('button', { name: decision === 'approve' ? english.dsh.authorize : english.dsh.cancel }))
+        expect(await screen.findByText(english.dsh.auth_link_expired)).toBeVisible()
+        expect(screen.queryByText(english.dsh.auth_failed)).toBeNull()
+        expect(screen.queryByRole('button', { name: english.dsh.authorize })).toBeNull()
+        expect(screen.queryByLabelText(english.dsh.ticket)).toBeNull()
+        expect(assign).not.toHaveBeenCalled()
     })
 })

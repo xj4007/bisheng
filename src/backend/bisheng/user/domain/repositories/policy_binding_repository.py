@@ -268,9 +268,13 @@ class PolicyBindingRepository:
                     legal
                 ):
                     raise RolePolicyUnavailableError()
-                from bisheng.user.domain.services.personal_account import enforce_personal_plan_role
+                from bisheng.user.domain.services.personal_account import (
+                    enforce_personal_plan_role,
+                    sync_personal_plan_group_membership,
+                )
 
                 await enforce_personal_plan_role(session, home, definitions, final_role_ids)
+                await sync_personal_plan_group_membership(session, user_id, home, final_role_ids)
                 removed = set()
                 for row in subject.bindings:
                     # Reads retain historical bindings across storage tenants;

@@ -2,9 +2,9 @@
 
 版本：2026-11-27（v1）
 
-这份规范讲**带云端能力的 BISHENG 工作台**怎么做：一个工作台包（装在每个同事的 BISHENG 客户端里）加一个云端服务（跑在公司服务器上），两部分怎么接、怎么本机试用、怎么发布。工作台包本身的包格式、界面、会话归属和本地自测仍以《工作台开发规范》为准；云端服务的运行契约以托管应用技能包「部署纳管」为准，调平台模型、知识库以「平台能力接线」为准。本规范只讲两部分**怎么接**；它和《工作台开发规范》冲突时以本规范为准。
+这份规范讲**带云端能力的三云Buddy 工作台**怎么做：一个工作台包（装在每个同事的三云Buddy 客户端里）加一个云端服务（跑在公司服务器上），两部分怎么接、怎么本机试用、怎么发布。工作台包本身的包格式、界面、会话归属和本地自测仍以《工作台开发规范》为准；云端服务的运行契约以托管应用技能包「部署纳管」为准，调平台模型、知识库以「平台能力接线」为准。本规范只讲两部分**怎么接**；它和《工作台开发规范》冲突时以本规范为准。
 
-本规范是自给自足的：接法、样例、链接、进度文件格式都写在这里。不要去翻 BISHENG 客户端的安装目录或源码找接口。
+本规范是自给自足的：接法、样例、链接、进度文件格式都写在这里。不要去翻三云Buddy 客户端的安装目录或源码找接口。
 
 ## 1. 什么时候需要云端能力
 
@@ -31,7 +31,7 @@ customer-visits/
 │   ├── main.py           # 或任何运行时的入口
 │   └── requirements.txt
 ├── .local/               # 本机试用的数据库、日志（不进发布包）
-└── .bisheng/             # BISHENG 客户端写的试用 / 发布记录（不进发布包，只读）
+└── .bisheng/             # 三云Buddy 客户端写的试用 / 发布记录（不进发布包，只读）
 ```
 
 `bisheng-app.yaml` 完整样例：
@@ -133,7 +133,7 @@ export function apply(ctx) {
 云端服务按托管应用的「部署纳管」契约运行，再加上下面几条云端工作台特有的要求：
 
 1. **监听 `PORT`**：从环境变量读端口；本机试用和线上用同一套环境变量（`PORT`、`BISHENG_APP_DB_PATH` 等）。
-2. **根路径 `/` 是健康检查**：不带身份也要返回 200 和一句说明，例如「这是『客户回访台账』的云端服务，请在 BISHENG 客户端的工作台里使用」。别人直接打开时不会只看到一行 JSON。
+2. **根路径 `/` 是健康检查**：不带身份也要返回 200 和一句说明，例如「这是『客户回访台账』的云端服务，请在三云Buddy 客户端的工作台里使用」。别人直接打开时不会只看到一行 JSON。
 3. **身份从请求头读**，不信任请求体里的用户字段：
 
    | 请求头 | 含义 |
@@ -178,7 +178,7 @@ export function apply(ctx) {
 
 ## 8. 本机试用
 
-在 BISHENG 客户端的开发对话里，由发布工具 `bisheng_cloud_workbench` 的 `try` 操作完成（外部工具打开 `bisheng://workbench/try?path=<项目绝对路径>`）：
+在三云Buddy 客户端的开发对话里，由发布工具 `bisheng_cloud_workbench` 的 `try` 操作完成（外部工具打开 `sanyunbuddy://workbench/try?path=<项目绝对路径>`）：
 
 1. 客户端请用户确认（对话里是提问卡片，链接是原生确认框）。
 2. 把 `workbench/` 打包装到本机（同本地工作台安装），在切换菜单里标「开发版」。
@@ -190,7 +190,7 @@ export function apply(ctx) {
 
 ## 9. 发布、进度和更新
 
-- **发布**只在用户明确说「发布到企业」时进行：发布工具 `publish` 操作（外部工具打开 `bisheng://workbench/publish?path=<项目绝对路径>`）。客户端从项目里读出名称、slug、工作台包版本、云端服务文件数和大小、数据结构变化、发布说明，请用户确认后打包 `workbench/` + `service/` + 清单，以用户本人身份提交 `POST /api/v1/dsh/apps/deploy`，进入托管应用的发布流水线（平台检查 → 审批 → 上线）。
+- **发布**只在用户明确说「发布到企业」时进行：发布工具 `publish` 操作（外部工具打开 `sanyunbuddy://workbench/publish?path=<项目绝对路径>`）。客户端从项目里读出名称、slug、工作台包版本、云端服务文件数和大小、数据结构变化、发布说明，请用户确认后打包 `workbench/` + `service/` + 清单，以用户本人身份提交 `POST /api/v1/dsh/apps/deploy`，进入托管应用的发布流水线（平台检查 → 审批 → 上线）。
 - **权限**：首次发布需要「插件和工作台 → 使用云端服务」菜单；没有时返回 `need_permission`，可以申请（`apply`）。更新已有工作台需要是它的管理者或所有者。
 - **进度**：`status` 操作或读 `.bisheng/desktop-publish.json`；客户端会轮询并发系统通知，不要高频重复查。
 - **上线后**：客户端自动把本机开发版换成企业版本；工作台出现在「工作台 → 企业工作台」，一开始只有发布人能看到，发布人是所有者，可以在管理后台「构建 → 插件和工作台」授权给同事。
@@ -218,16 +218,16 @@ export function apply(ctx) {
 
 `state` 取值：试用 `installed` / `cancelled` / `failed`；发布 `submitted` / `checking` / `waiting_approval` / `online` / `rejected` / `failed` / `cancelled` / `need_permission`；申请 `pending` / `approved` / `rejected` / `not_allowed` / `cancelled`。
 
-## 10. 外部工具用的 `bisheng://` 链接
+## 10. 外部工具用的 `sanyunbuddy://` 链接
 
-在 BISHENG 之外（Codex、Claude Code 等）开发时，安装、试用、发布、申请权限都通过打开链接交给这台电脑上的 BISHENG 客户端完成（macOS：`open "链接"`；Windows：`start "" "链接"`；开发版客户端用 `bisheng-dev://`）。链接只能「提出请求」，确认由用户在客户端里点，结果写进度文件。
+在三云Buddy 之外（Codex、Claude Code 等）开发时，安装、试用、发布、申请权限都通过打开链接交给这台电脑上的三云Buddy 客户端完成（macOS：`open "链接"`；Windows：`start "" "链接"`；开发版客户端用 `sanyunbuddy-dev://`）。链接只能「提出请求」，确认由用户在客户端里点，结果写进度文件。
 
 | 链接 | 客户端做什么 |
 | --- | --- |
-| `bisheng://workbench/try?path=…` | 检查目录（云端工作台项目或本地工作台包目录）→ 原生确认框 → 装到本机；云端工作台同时在本机拉起云端服务 |
-| `bisheng://workbench/publish?path=…` | 检查目录（必须有 `kind: workbench`）、登录、「使用云端服务」→ 原生确认框 → 以用户本人身份提交 → 之后进度持续写进度文件 |
-| `bisheng://workbench/status?path=…` | 弹出当前进度（不改任何东西） |
-| `bisheng://workbench/apply?path=…` | 原生确认框「申请『使用云端服务』？」→ 提交菜单权限申请 → 结果写进度文件 |
+| `sanyunbuddy://workbench/try?path=…` | 检查目录（云端工作台项目或本地工作台包目录）→ 原生确认框 → 装到本机；云端工作台同时在本机拉起云端服务 |
+| `sanyunbuddy://workbench/publish?path=…` | 检查目录（必须有 `kind: workbench`）、登录、「使用云端服务」→ 原生确认框 → 以用户本人身份提交 → 之后进度持续写进度文件 |
+| `sanyunbuddy://workbench/status?path=…` | 弹出当前进度（不改任何东西） |
+| `sanyunbuddy://workbench/apply?path=…` | 原生确认框「申请『使用云端服务』？」→ 提交菜单权限申请 → 结果写进度文件 |
 
 `path` 是项目绝对路径，要做 URL 编码。不合规时客户端说明原因、不做任何事。
 

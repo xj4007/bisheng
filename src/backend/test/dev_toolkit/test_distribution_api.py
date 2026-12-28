@@ -394,7 +394,7 @@ def test_cloud_workbench_guide_reachable_without_any_credential(staged_artifacts
         "ctx.workbenchCloud",
         "X-BiSheng-Access-Level",
         ".bisheng/desktop-publish.json",
-        "bisheng://workbench/publish",
+        "sanyunbuddy://workbench/publish",
     ]:
         assert phrase in body
     route = _route(client.app, CLOUD_WORKBENCH_GUIDE_PATH)
